@@ -16,6 +16,7 @@
 | --- | --- | --- |
 | 开发桌面端 | `pnpm exec tauri dev` | 先完成以下安装，开发服务器占用 1420 端口 |
 | 运行本地发布版 | 双击 `desktop.bat` | 本地已构建，已准备模型 |
+| 生成 Windows 离线安装包 | `.\scripts\build-offline.ps1` | 构建机已安装依赖并准备 Tiny 模型；目标机无需联网。详见[离线打包与部署](docs/离线打包与部署.md) |
 | 使用原版网页 | 双击 `start.bat` | Python 3.8+、oar 和模型，无需前端构建 |
 | 单独开发 Vue 界面 | 先启动原版服务，再执行 `pnpm dev` | 访问 Vite 提示的地址，确认原版服务监听 127.0.0.1:8765 |
 
@@ -103,6 +104,8 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked --release --features ta
 ```
 
 Windows 主程序输出到 `src-tauri/target/release/oar-ocr-app.exe`。原生模式换机时携带同目录生成的 `DirectML.dll`，把 `runtime/models` 复制到主程序旁的 `models` 文件夹。详见[开发文档第 08 节](docs/智能图像文字检测与识别系统-开发文档.md)。仓库没有预置可执行文件或模型权重。
+
+离线分发请运行 `scripts/build-offline.ps1`。该流程生成含模型资源与 WebView2 离线安装器的 NSIS 安装包，并输出 SHA-256 校验文件。离线安装包构建需要先完成一次联网依赖准备，部署到目标机后可断网使用。
 
 ## 仓库地图
 

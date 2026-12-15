@@ -1,0 +1,19 @@
+{
+  "bundle": {
+    "resources": {
+      "../runtime/models/pp-ocrv6_tiny_det.onnx": "models/pp-ocrv6_tiny_det.onnx",
+      "../runtime/models/pp-ocrv6_tiny_rec.onnx": "models/pp-ocrv6_tiny_rec.onnx",
+      "../runtime/models/ppocrv6_tiny_dict.txt": "models/ppocrv6_tiny_dict.txt",
+      "target/release/DirectML.dll": "DirectML.dll",
+      "../LICENSE": "LICENSE",
+      "../docs/ocr/OCR候选模型清单.json": "OCR候选模型清单.json"
+    },
+    "windows": {
+      "bundleVCRuntime": true,
+      "webviewInstallMode": {
+        "type": "offlineInstaller",
+        "silent": true
+      }
+    }
+  }
+}
