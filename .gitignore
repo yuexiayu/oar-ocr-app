@@ -5,3 +5,14 @@ server.pid
 ui_preview.png
 _check.js
 启动OCR应用.bat
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+runtime/
+*.onnx
+*.dll
+*.exe
+*.log
+.env
+.env.local

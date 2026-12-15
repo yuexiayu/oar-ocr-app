@@ -1,10 +1,7 @@
 @echo off
+setlocal
 cd /d "%~dp0"
-where python >nul 2>nul
-if errorlevel 1 (
-  echo Python not found. Please install Python 3.8+ and add it to PATH.
-  pause
-  exit /b 1
-)
-python app.py
-if errorlevel 1 pause
+if not defined OAR_EXE if exist "%~dp0runtime\oar.exe" set "OAR_EXE=%~dp0runtime\oar.exe"
+if not defined OAR_EXE if exist "%~dp0oar.exe" set "OAR_EXE=%~dp0oar.exe"
+if not defined OAR_HOME if exist "%~dp0runtime\models" set "OAR_HOME=%~dp0runtime\models"
+call "%~dp0legacy\web\start.bat"
