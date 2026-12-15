@@ -7,6 +7,7 @@ fn format(ext: &str, data: &[u8]) -> Result<(&'static str, &'static str), String
         "txt" if !data.is_empty() && std::str::from_utf8(data).is_ok() => Ok(("纯文本", "txt")),
         "docx" if data.starts_with(b"PK\x03\x04") => Ok(("Word 文档", "docx")),
         "xlsx" if data.starts_with(b"PK\x03\x04") => Ok(("Excel 工作簿", "xlsx")),
+        "png" if data.starts_with(b"\x89PNG\r\n\x1a\n") => Ok(("扫描图片", "png")),
         "pdf" if data.is_empty() => Ok(("PDF 文档", "pdf")),
         _ => Err("文件格式或内容无效，请重新导出".into()),
     }
@@ -128,6 +129,11 @@ pub async fn save_document(
     };
     let (label, ext) = format(header("x-format"), bytes)?;
     let name = suggested_name(header("x-name"), ext);
+    let name = if ext == "png" {
+        name.replace("-识别结果.png", "-扫描.png")
+    } else {
+        name
+    };
     let data = bytes.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let selected = window
@@ -159,6 +165,8 @@ mod tests {
             "课程-识别结果.docx"
         );
         assert_eq!(suggested_name("..%5C", "pdf"), "识别结果.pdf");
+        assert!(format("png", b"\x89PNG\r\n\x1a\n").is_ok());
+        assert!(format("png", b"bad").is_err());
         assert!(format("exe", b"PK\x03\x04").is_err());
         assert!(format("docx", b"text").is_err());
         assert!(format("pdf", b"text").is_err());

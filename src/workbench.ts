@@ -80,6 +80,22 @@ export const useWorkbench = defineStore('workbench', () => {
     focus(added[0])
   }
 
+  async function addScan(image: File, result?: Page) {
+    if (busy.value) return
+    imageExtension(image)
+    add([image])
+    const item = active.value!
+    if (result) {
+      item.page = result
+      item.draft = result.text
+      item.state = 'done'
+      if (remember.value) {
+        try { item.record = await archive(image, result) }
+        catch { warning.value = '扫描副本未写入历史，请及时导出' }
+      }
+    }
+  }
+
   async function remove(item: Item) {
     if (busy.value || !items.value.includes(item)) return
     if (item.page && item.draft !== item.page.text && !await ask.value('移除此图和当前校对稿？', '移除')) return
@@ -179,5 +195,5 @@ export const useWorkbench = defineStore('workbench', () => {
 
   return { ask, file, preview, dimensions, page, draft, selected, busy, message, error, edited,
     items, active, waiting, completed, failed, warning, progress, remember, restore, forget,
-    select: (file: File) => add([file]), add, focus, remove, clear, run, cancel }
+    select: (file: File) => add([file]), add, addScan, focus, remove, clear, run, cancel }
 })
