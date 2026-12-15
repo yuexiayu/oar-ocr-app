@@ -1,5 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
-import { imageExtension, type Page } from './document.ts'
+import { imageExtension, type Page, type Region } from './document.ts'
+import type { OfficeRequest } from './office.ts'
 
 export const desktop = isTauri()
 
@@ -42,12 +43,54 @@ export async function recognize(file: File, signal: AbortSignal): Promise<Page> 
   return { text: data.text, regions: data.regions, elapsed_ms: data.elapsed_ms, orientation_angle: data.orientation_angle }
 }
 
-export async function saveText(text: string, filename: string) {
-  if (desktop) return invoke<boolean>('save_text', { text })
+export type Format = 'txt' | 'docx' | 'xlsx' | 'pdf'
+
+function generate(request: OfficeRequest) {
+  return new Promise<ArrayBuffer>((resolve, reject) => {
+    const worker = new Worker(new URL('./office.worker.ts', import.meta.url), { type: 'module' })
+    worker.onmessage = ({ data }) => {
+      worker.terminate()
+      if (data.error) reject(Error(data.error))
+      else resolve(data.data)
+    }
+    worker.onerror = () => {
+      worker.terminate()
+      reject(Error('文档生成模块无法加载，请重启后重试'))
+    }
+    try { worker.postMessage(request) } catch (error) { worker.terminate(); reject(error) }
+  })
+}
+
+function exportStem(filename: string) {
+  return filename.replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]/g, '').trim() || '图片'
+}
+
+export async function saveDocument(format: Format, text: string, filename: string, regions?: Region[]) {
+  if (!text) throw Error('校对稿为空')
+  const name = exportStem(filename)
+
+  // WebView2 renders the dedicated print layout, so PDF has no binary input.
+  const data = format === 'pdf' ? new ArrayBuffer(0) : format === 'txt'
+    ? new TextEncoder().encode(text).buffer : await generate({ format, text, regions })
+  if (desktop) {
+    const saved = await invoke<boolean>('save_document', data, {
+      headers: { 'x-format': format, 'x-name': encodeURIComponent(name) }
+    })
+    return saved ? '已保存 ' + format.toUpperCase() : ''
+  }
+  if (format === 'pdf') {
+    window.print()
+    return '已打开打印窗口'
+  }
+  const mime = {
+    txt: 'text/plain;charset=utf-8',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  }
   const link = document.createElement('a')
-  link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
-  link.download = filename.replace(/\.[^.]+$/, '') + '.txt'
+  link.href = URL.createObjectURL(new Blob([data], { type: mime[format] }))
+  link.download = name + '-识别结果.' + format
   link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
-  return true
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+  return '已发起下载'
 }

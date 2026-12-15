@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { ScanText, ImagePlus, Upload, FileText, Copy, Download, LoaderCircle, ScanLine, Eye, EyeOff, Image as ImageIcon, AlertCircle } from '@lucide/vue'
+import { ScanText, ImagePlus, Upload, FileText, Copy, LoaderCircle, ScanLine, Eye, EyeOff, Image as ImageIcon, AlertCircle } from '@lucide/vue'
+import ExportDialog from './ExportDialog.vue'
 import { useWorkbench } from './workbench'
-import { desktop, engineBackend, saveText, type Backend } from './bridge'
+import { desktop, engineBackend, type Backend } from './bridge'
 import { regionRange } from './document'
 
 const doc = useWorkbench()
@@ -58,13 +59,6 @@ async function copy() {
     editor.value?.select()
     doc.message = '请按 Ctrl+C 复制选中文字'
   }
-}
-
-async function download() {
-  try {
-    doc.message = ''
-    if (await saveText(doc.draft, doc.file!.name)) doc.message = desktop ? '已保存 TXT' : '已发起下载'
-  } catch (e) { doc.error = String(e) }
 }
 
 watch(() => doc.preview, () => { failedPreview.value = false; overlay.value = true })
@@ -144,7 +138,7 @@ onUnmounted(() => {
           <div class="bar">
             <FileText/><h2>识别结果</h2>
             <button class="quiet" :disabled="!doc.draft" @click="copy"><Copy/>复制</button>
-            <button class="quiet" :disabled="!doc.draft" @click="download"><Download/>保存 TXT</button>
+            <ExportDialog/>
           </div>
           <div class="status" aria-live="polite">{{ doc.message || status }}<span v-if="doc.edited">已编辑</span></div>
           <div v-if="doc.error" class="notice" role="alert">{{ doc.error }}</div>

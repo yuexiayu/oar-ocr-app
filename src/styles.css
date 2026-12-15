@@ -74,3 +74,14 @@ textarea { margin: 6px 18px; padding: 14px; border: 1px solid var(--line); borde
   .quiet { padding: 6px 3px; }
 }
 @media(prefers-reduced-motion: reduce) { button { transition: none; } }
+.print-draft { display: none; }
+@media print {
+  @page {
+    size: A4;
+    margin: 20mm 21mm 22mm;
+    @bottom-center { content: counter(page) " / " counter(pages); font: 9pt "Segoe UI", sans-serif; color: #59708d; }
+  }
+  body:has(.print-draft) { background: white; margin: 0; }
+  body:has(.print-draft) #app, .export-dialog, .export-dialog::backdrop { display: none !important; }
+  .print-draft { display: block; font: 12pt/1.75 "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; color: #17253c; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; orphans: 2; widows: 2; }
+}

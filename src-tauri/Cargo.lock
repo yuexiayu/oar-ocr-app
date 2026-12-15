@@ -2740,6 +2740,7 @@ version = "0.1.0"
 dependencies = [
  "image",
  "oar-ocr",
+ "percent-encoding",
  "rayon",
  "serde",
  "serde_json",
@@ -2749,6 +2750,8 @@ dependencies = [
  "tempfile",
  "tokio",
  "wait-timeout",
+ "webview2-com",
+ "windows-core",
 ]
 
 [[package]]
