@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "docs:build": "node scripts/render-docs.mjs",
     "typecheck": "vue-tsc --noEmit",
     "build": "pnpm run typecheck && vite build",
     "tauri": "tauri",
@@ -20,6 +21,7 @@
     "@tailwindcss/vite": "^4.1.0",
     "@tauri-apps/cli": "^2.5.0",
     "@vitejs/plugin-vue": "^6.0.0",
+    "marked": "^18.4.1",
     "tailwindcss": "^4.1.0",
     "typescript": "~5.9.2",
     "vite": "^7.1.0",

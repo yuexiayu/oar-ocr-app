@@ -183,7 +183,11 @@ mod tests {
     #[test]
     #[ignore = "requires oar and its models"]
     fn local_ocr() {
-        let page = recognize(include_bytes!("../../docs/screenshot.png"), "png").unwrap();
+        let page = recognize(
+            include_bytes!("../../tests/fixtures/web-screenshot.png"),
+            "png",
+        )
+        .unwrap();
         println!("{}", page.text);
         assert!(page.text.to_uppercase().contains("OCR"));
         assert!(page.regions.iter().any(|r| r.points.len() >= 4));

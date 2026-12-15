@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "status": "evaluation",
+  "engine": {
+    "crate": "oar-ocr",
+    "version": "0.11.2",
+    "upstream": "https://github.com/GreatV/oar-ocr/tree/v0.11.2",
+    "codeLicense": "Apache-2.0",
+    "modelList": "https://github.com/GreatV/oar-ocr/blob/v0.11.2/docs/models.md",
+    "checksumSource": "https://github.com/GreatV/oar-ocr/blob/v0.11.2/oar-ocr-core/src/core/download/registry.rs"
+  },
+  "profiles": [
+    {
+      "id": "pp-ocrv5_mobile",
+      "requiredBytes": 21462903,
+      "files": [
+        {
+          "role": "detection",
+          "file": "pp-ocrv5_mobile_det.onnx",
+          "optional": false,
+          "url": "https://github.com/GreatV/oar-ocr/releases/download/v0.3.0/pp-ocrv5_mobile_det.onnx",
+          "bytes": 4826518,
+          "sha256": "1eb7b4f7ab657ebd1c66d5f79bca7497f29768a2e3c15e52daecbba1a8e4a039",
+          "verification": "upstream_only"
+        },
+        {
+          "role": "recognition",
+          "file": "pp-ocrv5_mobile_rec.onnx",
+          "optional": false,
+          "url": "https://github.com/GreatV/oar-ocr/releases/download/v0.3.0/pp-ocrv5_mobile_rec.onnx",
+          "bytes": 16562373,
+          "sha256": "243a0f06d826761323e9045e9b113ab2c191c3aa50565585e628300b8eda0224",
+          "verification": "upstream_only"
+        },
+        {
+          "role": "dictionary",
+          "file": "ppocrv5_dict.txt",
+          "optional": false,
+          "url": "https://github.com/GreatV/oar-ocr/releases/download/v0.3.0/ppocrv5_dict.txt",
+          "bytes": 74012,
+          "sha256": "d1979e9f794c464c0d2e0b70a7fe14dd978e9dc644c0e71f14158cdf8342af1b",
+          "verification": "sha256_matched"
+        },
+        {
+          "role": "lineOrientation",
+          "file": "pp-lcnet_x0_25_textline_ori.onnx",
+          "optional": true,
+          "url": "https://github.com/GreatV/oar-ocr/releases/download/v0.3.0/pp-lcnet_x0_25_textline_ori.onnx",
+          "bytes": 1018629,
+          "sha256": "fb402220f39b183d64a68cd48d4bd53267a21354b6fc39370c2a83fbdad85b10",
+          "verification": "upstream_only"
+        }
+      ]
+    },
+    {
+      "id": "pp-ocrv6_tiny",
+      "requiredBytes": 6270385,
+      "files": [
+        {
+          "role": "detection",
+          "file": "pp-ocrv6_tiny_det.onnx",
+          "optional": false,
+          "url": "https://github.com/GreatV/oar-ocr/releases/download/v0.7.0/pp-ocrv6_tiny_det.onnx",
+          "bytes": 1780590,
+          "sha256": "193bab7a04fca699a6c82e6abb5b81bdb28177f0abd4062552b04908dafb19f8",
+          "verification": "sha256_matched"
+        },
+        {
+          "role": "recognition",
+          "file": "pp-ocrv6_tiny_rec.onnx",
+          "optional": false,
+          "url": "https://github.com/GreatV/oar-ocr/releases/download/v0.7.0/pp-ocrv6_tiny_rec.onnx",
+          "bytes": 4462639,
+          "sha256": "9ef676d6ed3c88256a2d92c640c44f25b0c40947e111b14b8be8f594091563e6",
+          "verification": "sha256_matched"
+        },
+        {
+          "role": "dictionary",
+          "file": "ppocrv6_tiny_dict.txt",
+          "optional": false,
+          "url": "https://github.com/GreatV/oar-ocr/releases/download/v0.7.0/ppocrv6_tiny_dict.txt",
+          "bytes": 27156,
+          "sha256": "c5cbe34ef40c29c4df07ed012bf96569cb69a2d2a01a07027e9f13cb832bd9cd",
+          "verification": "sha256_matched"
+        }
+      ]
+    }
+  ]
+}

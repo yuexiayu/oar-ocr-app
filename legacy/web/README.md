@@ -1,82 +1,27 @@
-# OAR-OCR 图片文字识别应用
+# 原版 Web 应用
 
-一个本地运行的图片 OCR Web 应用：在浏览器中上传或拖拽图片，点击开始识别后提取中英文文字，并在图片上标出每段文字的位置。
+本目录保留最初的 Python 标准库服务和原生 HTML 页面。桌面客户端的安装、使用和开发说明见[仓库首页](../../README.md)。
 
-后端仅使用 Python 标准库，推理调用 [oar-ocr](https://github.com/GreatV/oar-ocr) 命令行工具（PP-OCRv6）。
+![原版工作台](../../tests/fixtures/web-screenshot.png)
 
-![界面截图](../../docs/screenshot.png)
+## 启动
 
-## 功能
+准备 Python 3.8+ 与本机可运行的 `oar`。从仓库根目录双击 `start.bat`，或在当前目录执行 `python app.py`。后者可加 `--no-browser` 关闭自动打开浏览器。终端按 Ctrl+C 停止服务。
 
-- 点击选择图片、拖拽上传，或 `Ctrl+V` 粘贴截图
-- 支持 PNG / JPG / BMP / WEBP / TIFF / GIF
-- 识别结果展示：
-  - 图片上绘制每个文本区域的编号框
-  - 完整识别文本（可编辑），支持一键复制和下载 TXT
-  - 逐行结果与置信度，点击某行高亮对应文本
-- 首次识别时模型自动下载并缓存（默认 `~/.oar`），之后离线可用
-- 纯本地运行，图片不会上传到任何外部服务器
+程序从 `OAR_EXE`、PATH、应用目录等位置寻找引擎，找不到会在启动前报错。根目录启动脚本还会检测 `runtime/oar.exe` 和 `runtime/models`。首次离线前应准备好模型。
 
-## 环境要求
+服务只监听 127.0.0.1，从 8765 到 8794 依次尝试，以终端输出为准。Vue 开发代理默认只连接 8765。服务未配置其他静态文件目录，文档请从本地文件或 GitHub 打开。
 
-1. Python 3.8+（无需安装第三方包）
-2. `oar` 命令行工具（`oar-ocr-cli`），二选一：
-   - 已安装并在 `PATH` 中（`cargo install oar-ocr-cli`）
-   - 或设置环境变量 `OAR_EXE` 指向可执行文件完整路径
+## HTTP 接口
 
-## 使用
-
-Windows 在仓库根目录运行兼容入口，或在本目录执行下列命令。
-
-```bat
-start.bat
-```
-
-也可以在本目录手动启动。
-
-```bash
-python app.py
-```
-
-启动后自动打开浏览器访问 `http://127.0.0.1:8765/`（端口被占用时自动顺延）。
-终端按 `Ctrl+C` 或关闭窗口即可退出。
-
-可选参数与环境变量如下。
-
-| 项目 | 说明 |
+| 请求 | 说明 |
 | --- | --- |
-| `--no-browser` | 启动时不自动打开浏览器 |
-| `OAR_EXE` | 指定 `oar` 可执行文件路径 |
+| GET / 或 /index.html | 返回本目录的原版页面 |
+| GET /api/health | 返回 ok 与 exe，仅表明找到执行文件 |
+| POST /api/ocr?filename=sample.png | 请求体为图片原始字节，指定 Content-Length，最大 60 MiB |
 
-## 目录结构
+成功时返回 ok、text、regions、image、elapsed_ms、orientation_angle。每个区域包含 text、confidence、points。image 为原图的 Base64 数据 URL。错误时返回 ok=false 与 error。格式不支持或内容为空返回 400，超限返回 413，路径错误返回 404，识别异常返回 500。
 
-```
-legacy/web/
-├── app.py              # 本地 HTTP 服务与 OCR 调用
-├── index.html          # 前端页面（原生 HTML/CSS/JS）
-├── start.bat           # Windows 启动脚本
-├── README.md           # Web 版使用说明
-└── （截图见仓库根目录的 docs/screenshot.png）
-```
+## 维护注意事项
 
-## 接口
-
-- `GET /` 前端页面
-- `GET /api/health` 服务状态
-- `POST /api/ocr?filename=xxx.png` 请求体为图片二进制。下方为返回示例。
-
-```json
-{
-  "ok": true,
-  "text": "识别出的完整文本",
-  "regions": [
-    { "text": "某行文字", "confidence": 0.98, "points": [{ "x": 0, "y": 0 }] }
-  ],
-  "image": "data:image/png;base64,...",
-  "elapsed_ms": 420
-}
-```
-
-## License
-
-MIT
+每次请求均写临时文件，利用锁串行运行 `oar ocr --device cpu --format json`，超时上限 600 秒。原版点击重复文字会选中第一次出现的位置，Vue 工作台已按区域顺序处理。两端共用同一组样图，改动接口时同步检查 `src/bridge.ts`。
