@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
 """OAR-OCR 本地图片识别应用（仅用 Python 标准库）。
 
-启动后自动打开浏览器：上传/拖拽图片 -> 调用 oar.exe 识别 -> 展示文字与标注框。
+启动后自动打开浏览器：上传/拖拽/粘贴图片（支持批量）-> 调用 oar.exe 识别
+-> 展示文字与标注框，并自动保存历史记录。
 """
 import base64
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -13,11 +15,14 @@ import tempfile
 import threading
 import time
 import urllib.parse
+import uuid
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 INDEX_HTML = os.path.join(APP_DIR, "index.html")
+HISTORY_DIR = os.path.join(APP_DIR, "history")
+MAX_HISTORY = 50  # 最多保留最近 50 条历史记录
 MAX_UPLOAD = 60 * 1024 * 1024  # 60 MB
 
 ALLOWED_EXT = {".png", ".jpg", ".jpeg", ".bmp", ".webp", ".tif", ".tiff", ".gif"}
@@ -31,6 +36,7 @@ EXT_MIME = {
     ".tiff": "image/tiff",
     ".gif": "image/gif",
 }
+ID_RE = re.compile(r"^[0-9a-f]{16}$")
 
 
 def find_oar_exe():
@@ -58,10 +64,139 @@ def find_oar_exe():
 
 OAR_EXE = find_oar_exe()
 OCR_LOCK = threading.Lock()
+HISTORY_LOCK = threading.Lock()
 
 
-def run_ocr(data: bytes, ext: str) -> dict:
-    """把上传的图片写入临时文件并调用 oar.exe OCR，返回结构化结果。"""
+# ----------------------------- 历史记录 -----------------------------
+
+def _history_records_unlocked():
+    """读取所有历史记录元数据（调用方需持有 HISTORY_LOCK）。"""
+    try:
+        names = os.listdir(HISTORY_DIR)
+    except OSError:
+        return []
+    records = []
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(HISTORY_DIR, name), "r", encoding="utf-8") as f:
+                records.append(json.load(f))
+        except Exception:  # noqa: BLE001
+            continue
+    return records
+
+
+def _remove_record_files_unlocked(record):
+    rid = record.get("id", "")
+    ext = record.get("ext", ".png")
+    for name in (rid + ".json", rid + ext):
+        try:
+            os.remove(os.path.join(HISTORY_DIR, name))
+        except OSError:
+            pass
+
+
+def save_history(filename, ext, data, result):
+    """保存一次识别记录（元数据 JSON + 原图），返回历史记录信息。"""
+    os.makedirs(HISTORY_DIR, exist_ok=True)
+    rid = uuid.uuid4().hex[:16]
+    now = time.time()
+    created_at = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now))
+    confs = [
+        r["confidence"]
+        for r in result.get("regions", [])
+        if isinstance(r.get("confidence"), (int, float))
+    ]
+    record = {
+        "id": rid,
+        "created_at": created_at,
+        "timestamp": now,
+        "filename": filename or ("image" + ext),
+        "ext": ext,
+        "text": result.get("text", ""),
+        "regions": result.get("regions", []),
+        "elapsed_ms": result.get("elapsed_ms"),
+        "orientation_angle": result.get("orientation_angle"),
+        "avg_confidence": (sum(confs) / len(confs)) if confs else None,
+    }
+    with HISTORY_LOCK:
+        try:
+            with open(os.path.join(HISTORY_DIR, rid + ext), "wb") as f:
+                f.write(data)
+            with open(os.path.join(HISTORY_DIR, rid + ".json"), "w", encoding="utf-8") as f:
+                json.dump(record, f, ensure_ascii=False)
+            records = _history_records_unlocked()
+            records.sort(key=lambda r: r.get("timestamp", 0), reverse=True)
+            for old in records[MAX_HISTORY:]:
+                _remove_record_files_unlocked(old)
+        except Exception:  # noqa: BLE001
+            # 历史保存失败不影响本次识别结果返回
+            pass
+    return record
+
+
+def list_history():
+    with HISTORY_LOCK:
+        records = _history_records_unlocked()
+    records.sort(key=lambda r: r.get("timestamp", 0), reverse=True)
+    for r in records:
+        r["image_url"] = "/api/history/%s/image" % r.get("id", "")
+    return records
+
+
+def get_history(rid):
+    if not ID_RE.match(rid or ""):
+        return None
+    with HISTORY_LOCK:
+        records = _history_records_unlocked()
+    for r in records:
+        if r.get("id") == rid:
+            return r
+    return None
+
+
+def get_history_image(rid):
+    record = get_history(rid)
+    if not record:
+        return None, None
+    path = os.path.join(HISTORY_DIR, rid + record.get("ext", ".png"))
+    try:
+        with open(path, "rb") as f:
+            return record, f.read()
+    except OSError:
+        return None, None
+
+
+def delete_history(rid):
+    if not ID_RE.match(rid or ""):
+        return False
+    with HISTORY_LOCK:
+        records = _history_records_unlocked()
+        for r in records:
+            if r.get("id") == rid:
+                _remove_record_files_unlocked(r)
+                return True
+    return False
+
+
+def clear_history():
+    with HISTORY_LOCK:
+        try:
+            names = os.listdir(HISTORY_DIR)
+        except OSError:
+            return
+        for name in names:
+            try:
+                os.remove(os.path.join(HISTORY_DIR, name))
+            except OSError:
+                pass
+
+
+# ----------------------------- OCR 调用 -----------------------------
+
+def run_ocr(data: bytes, ext: str, filename: str = "") -> dict:
+    """把上传的图片写入临时文件并调用 oar.exe OCR，返回结构化结果并写入历史。"""
     ext = ext.lower()
     fd, tmp_path = tempfile.mkstemp(suffix=ext, prefix="oar_upload_")
     try:
@@ -100,14 +235,25 @@ def run_ocr(data: bytes, ext: str) -> dict:
                 }
             )
         full_text = "\n".join(r["text"] for r in regions if r["text"]).strip()
-        return {
+        payload = {
             "ok": True,
             "text": full_text,
             "regions": regions,
             "image": "data:%s;base64,%s" % (mime, image_b64),
             "elapsed_ms": int(elapsed * 1000),
             "orientation_angle": result.get("orientation_angle"),
+            "filename": filename or ("image" + ext),
         }
+        saved = save_history(payload["filename"], ext, data, payload)
+        payload.update(
+            {
+                "id": saved["id"],
+                "created_at": saved["created_at"],
+                "image_url": "/api/history/%s/image" % saved["id"],
+                "avg_confidence": saved["avg_confidence"],
+            }
+        )
+        return payload
     finally:
         try:
             os.remove(tmp_path)
@@ -115,8 +261,14 @@ def run_ocr(data: bytes, ext: str) -> dict:
             pass
 
 
+class LocalServer(ThreadingHTTPServer):
+    # Windows 上 SO_REUSEADDR 会允许多个进程绑定同一端口，导致端口顺延失效
+    allow_reuse_address = os.name != "nt"
+    daemon_threads = True
+
+
 class Handler(BaseHTTPRequestHandler):
-    server_version = "OAROCRApp/1.0"
+    server_version = "OAROCRApp/1.1"
 
     def log_message(self, fmt, *args):
         sys.stderr.write("[%s] %s\n" % (time.strftime("%H:%M:%S"), fmt % args))
@@ -140,10 +292,31 @@ class Handler(BaseHTTPRequestHandler):
                     self._send(200, f.read(), "text/html; charset=utf-8")
             except OSError as e:
                 self._json(500, {"ok": False, "error": "读取页面失败: %s" % e})
-        elif path == "/api/health":
+            return
+        if path == "/api/health":
             self._json(200, {"ok": True, "exe": OAR_EXE})
-        else:
-            self._json(404, {"ok": False, "error": "not found"})
+            return
+        if path == "/api/history":
+            self._json(200, {"ok": True, "items": list_history()})
+            return
+        m = re.match(r"^/api/history/([0-9a-f]{16})/image$", path)
+        if m:
+            record, data = get_history_image(m.group(1))
+            if record is None:
+                self._json(404, {"ok": False, "error": "历史图片不存在"})
+                return
+            self._send(200, data, EXT_MIME.get(record.get("ext", ".png"), "image/png"))
+            return
+        m = re.match(r"^/api/history/([0-9a-f]{16})$", path)
+        if m:
+            record = get_history(m.group(1))
+            if not record:
+                self._json(404, {"ok": False, "error": "历史记录不存在"})
+                return
+            record["image_url"] = "/api/history/%s/image" % record["id"]
+            self._json(200, record)
+            return
+        self._json(404, {"ok": False, "error": "not found"})
 
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
@@ -174,7 +347,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(400, {"ok": False, "error": "上传中断"})
                 return
             try:
-                result = run_ocr(data, ext)
+                result = run_ocr(data, ext, filename)
             except Exception as e:  # noqa: BLE001
                 self._json(500, {"ok": False, "error": str(e)})
                 return
@@ -182,13 +355,28 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:  # noqa: BLE001
             self._json(500, {"ok": False, "error": "服务器内部错误: %s" % e})
 
+    def do_DELETE(self):
+        path = urllib.parse.urlparse(self.path).path
+        if path == "/api/history":
+            clear_history()
+            self._json(200, {"ok": True})
+            return
+        m = re.match(r"^/api/history/([0-9a-f]{16})$", path)
+        if m:
+            if delete_history(m.group(1)):
+                self._json(200, {"ok": True})
+            else:
+                self._json(404, {"ok": False, "error": "历史记录不存在"})
+            return
+        self._json(404, {"ok": False, "error": "not found"})
+
 
 def main():
     no_browser = "--no-browser" in sys.argv
     port = 8765
     for _ in range(30):
         try:
-            httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+            httpd = LocalServer(("127.0.0.1", port), Handler)
             break
         except OSError:
             port += 1

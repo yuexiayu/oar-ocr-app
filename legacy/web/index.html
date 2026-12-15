@@ -49,10 +49,24 @@
   }
   .card-head {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 13px 16px; border-bottom: 1px solid var(--border);
+    padding: 10px 14px; border-bottom: 1px solid var(--border); gap: 10px; flex-wrap: wrap;
   }
   .card-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
   .card-body { padding: 16px; }
+
+  .tabs { display: flex; gap: 4px; }
+  .tab {
+    border: none; background: none; padding: 8px 12px; border-radius: 8px; cursor: pointer;
+    font-size: 14px; font-weight: 600; color: var(--muted); font-family: inherit;
+    display: inline-flex; align-items: center; gap: 6px; transition: all .15s ease;
+  }
+  .tab:hover { background: #f3f4f6; color: var(--text); }
+  .tab.active { background: var(--primary-soft); color: var(--primary); }
+  .tab .count {
+    font-size: 11px; font-weight: 700; background: #e5e7eb; color: #4b5563;
+    border-radius: 999px; padding: 1px 7px; min-width: 20px; text-align: center;
+  }
+  .tab.active .count { background: #dbeafe; color: var(--primary); }
 
   .dropzone {
     border: 2px dashed #cbd5e1; border-radius: 12px; background: #f8fafc;
@@ -64,7 +78,41 @@
   .dropzone svg { width: 44px; height: 44px; opacity: .8; }
   .dropzone .main { font-size: 15px; color: var(--text); font-weight: 600; }
   .dropzone:hover .main, .dropzone.dragover .main { color: var(--primary); }
-  .dropzone .sub { font-size: 12.5px; }
+  .dropzone .sub { font-size: 12.5px; line-height: 1.6; }
+
+  /* 批量列表 */
+  .queue-panel { margin-bottom: 12px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .queue-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 7px 11px; background: #f8fafc; border-bottom: 1px solid var(--border);
+    font-size: 12.5px; color: var(--muted);
+  }
+  .queue-list { max-height: 168px; overflow: auto; }
+  .queue-item {
+    display: flex; align-items: center; gap: 9px; padding: 7px 10px; cursor: pointer;
+    border-bottom: 1px solid #f1f5f9; font-size: 13px; transition: background .12s ease;
+  }
+  .queue-item:last-child { border-bottom: none; }
+  .queue-item:hover { background: #f8fafc; }
+  .queue-item.active { background: var(--primary-soft); }
+  .queue-item .thumb {
+    width: 34px; height: 34px; object-fit: cover; border-radius: 6px; flex: none;
+    background: #e5e7eb; border: 1px solid #e5e7eb;
+  }
+  .queue-item .qinfo { flex: 1; min-width: 0; }
+  .queue-item .qname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+  .queue-item .qmeta { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+  .qbadge { flex: none; font-size: 11px; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .qbadge.pending { background: #f3f4f6; color: #6b7280; }
+  .qbadge.running { background: #dbeafe; color: #2563eb; }
+  .qbadge.done { background: #dcfce7; color: #059669; }
+  .qbadge.error { background: #fee2e2; color: #dc2626; }
+  .qremove {
+    flex: none; border: none; background: none; cursor: pointer; color: #9ca3af;
+    font-size: 16px; line-height: 1; padding: 3px 5px; border-radius: 5px; font-family: inherit;
+  }
+  .qremove:hover:not(:disabled) { color: var(--danger); background: #fef2f2; }
+  .qremove:disabled { opacity: .35; cursor: not-allowed; }
 
   .preview-wrap { display: none; }
   .preview-wrap.show { display: block; }
@@ -90,6 +138,8 @@
   .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
   .btn-ghost { background: #fff; color: var(--text); border-color: var(--border); padding: 7px 12px; font-size: 12.5px; font-weight: 500; }
   .btn-ghost:hover:not(:disabled) { background: #f8fafc; border-color: #cbd5e1; }
+  .btn-danger-ghost { background: #fff; color: var(--danger); border-color: #fecaca; padding: 7px 12px; font-size: 12.5px; font-weight: 500; }
+  .btn-danger-ghost:hover:not(:disabled) { background: #fef2f2; border-color: #fca5a5; }
   .actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
 
   .status { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); min-height: 22px; margin-bottom: 12px; }
@@ -101,6 +151,7 @@
   }
   @keyframes spin { to { transform: rotate(360deg); } }
 
+  .result-toolbar { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 8px; }
   .result-text {
     width: 100%; min-height: 200px; max-height: 420px; resize: vertical;
     border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
@@ -113,7 +164,9 @@
   .region {
     display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px;
     border: 1px solid var(--border); border-radius: 10px; background: #fff; font-size: 13.5px;
+    cursor: pointer;
   }
+  .region:hover { border-color: #bfdbfe; background: #f8fbff; }
   .region .idx {
     flex: none; width: 22px; height: 22px; border-radius: 6px; background: var(--primary-soft);
     color: var(--primary); font-size: 12px; font-weight: 700; display: grid; place-items: center; margin-top: 1px;
@@ -123,6 +176,30 @@
   .empty { color: var(--muted); font-size: 13.5px; text-align: center; padding: 36px 10px; border: 1px dashed var(--border); border-radius: 10px; background: #fafbfc; }
   .hidden { display: none !important; }
   .stats { font-size: 12.5px; color: var(--muted); }
+
+  /* 历史记录 */
+  .history-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .history-tip { font-size: 12.5px; color: var(--muted); }
+  .history-list { display: flex; flex-direction: column; gap: 8px; max-height: 560px; overflow: auto; padding-right: 2px; }
+  .history-item {
+    display: flex; align-items: center; gap: 10px; padding: 9px 10px;
+    border: 1px solid var(--border); border-radius: 10px; background: #fff; cursor: pointer;
+    transition: all .12s ease;
+  }
+  .history-item:hover { border-color: #bfdbfe; background: #f8fbff; }
+  .history-item.current { border-color: var(--primary); background: var(--primary-soft); }
+  .history-item img {
+    width: 56px; height: 56px; object-fit: cover; border-radius: 8px; flex: none;
+    background: #f3f4f6; border: 1px solid #eef0f4;
+  }
+  .history-item .hinfo { flex: 1; min-width: 0; }
+  .history-item .hname { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .history-item .hsnippet { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .history-item .hmeta { font-size: 11.5px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .history-item .hactions { display: flex; gap: 6px; flex: none; flex-direction: column; }
+  .history-item .hactions .btn-ghost,
+  .history-item .hactions .btn-danger-ghost { padding: 4px 9px; font-size: 12px; border-radius: 7px; }
+
   .toast {
     position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%) translateY(20px);
     background: #111827; color: #fff; font-size: 13px; padding: 9px 16px; border-radius: 999px;
@@ -138,7 +215,7 @@
       <div class="logo">OCR</div>
       <div>
         <h1>OAR-OCR 图片文字识别</h1>
-        <p>上传或拖拽图片，自动识别中英文文字并标注位置</p>
+        <p>上传或拖拽图片（支持批量），自动识别中英文文字并标注位置，识别记录自动保存</p>
       </div>
     </div>
     <div class="badge">本地运行 · PP-OCRv6</div>
@@ -159,11 +236,19 @@
             <path d="M21 15l-5-5L5 21"></path>
           </svg>
           <div class="main">点击选择图片，或把图片拖到这里</div>
-          <div class="sub">支持 PNG / JPG / BMP / WEBP / TIFF / GIF，也可以直接 Ctrl+V 粘贴截图</div>
-          <input type="file" id="fileInput" accept="image/*" hidden>
+          <div class="sub">支持一次选择 / 拖入多张图片批量识别，也可以直接 Ctrl+V 粘贴截图<br>支持 PNG / JPG / BMP / WEBP / TIFF / GIF</div>
+          <input type="file" id="fileInput" accept="image/*" multiple hidden>
         </div>
 
         <div class="preview-wrap" id="previewWrap">
+          <div class="queue-panel" id="queuePanel">
+            <div class="queue-head">
+              <span id="queueTitle">图片列表</span>
+              <span id="queueSummary"></span>
+            </div>
+            <div class="queue-list" id="queueList"></div>
+          </div>
+
           <div class="preview-stage" id="previewStage">
             <div class="stage-inner" id="stageInner">
               <img id="previewImg" alt="预览">
@@ -175,33 +260,45 @@
             <span id="fileSize"></span>
           </div>
           <div class="actions">
-            <button class="btn btn-primary" id="runBtn" disabled>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l14 9-14 9V3z"></path></svg>
-              开始识别
-            </button>
-            <button class="btn btn-ghost" id="chooseBtn">重新选择图片</button>
+            <button class="btn btn-primary" id="runBtn"></button>
+            <button class="btn btn-ghost" id="addBtn">添加图片</button>
+            <button class="btn btn-ghost" id="clearQueueBtn">清空列表</button>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- 右：识别结果 -->
+    <!-- 右：识别结果 / 历史记录 -->
     <section class="card">
       <div class="card-head">
-        <h2>2. 识别结果</h2>
-        <div style="display:flex; gap:8px;">
-          <button class="btn btn-ghost hidden" id="copyBtn">复制文字</button>
-          <button class="btn btn-ghost hidden" id="downloadBtn">下载 TXT</button>
+        <div class="tabs">
+          <button class="tab active" id="tabResult" type="button">识别结果</button>
+          <button class="tab" id="tabHistory" type="button">历史记录 <span class="count" id="historyCount">0</span></button>
         </div>
       </div>
       <div class="card-body">
-        <div class="status" id="status">请先在左侧选择一张图片。</div>
+        <!-- 识别结果面板 -->
+        <div id="resultPanel">
+          <div class="status" id="status">请先在左侧选择图片。</div>
+          <div id="emptyBox" class="empty">识别结果将显示在这里</div>
+          <div id="resultBox" class="hidden">
+            <div class="result-toolbar">
+              <button class="btn btn-ghost" id="copyBtn">复制文字</button>
+              <button class="btn btn-ghost" id="downloadBtn">下载 TXT</button>
+            </div>
+            <textarea class="result-text" id="resultText" spellcheck="false"></textarea>
+            <div class="regions" id="regions"></div>
+          </div>
+        </div>
 
-        <div id="emptyBox" class="empty">识别结果将显示在这里</div>
-
-        <div id="resultBox" class="hidden">
-          <textarea class="result-text" id="resultText" spellcheck="false"></textarea>
-          <div class="regions" id="regions"></div>
+        <!-- 历史记录面板 -->
+        <div id="historyPanel" class="hidden">
+          <div class="history-toolbar">
+            <span class="history-tip">最多保留最近 50 条记录，自动保存在本地</span>
+            <button class="btn btn-danger-ghost" id="clearHistoryBtn" type="button">清空历史</button>
+          </div>
+          <div id="historyEmpty" class="empty">暂无历史记录，识别图片后会自动保存在这里</div>
+          <div class="history-list" id="historyList"></div>
         </div>
       </div>
     </section>
@@ -212,36 +309,58 @@
 
 <script>
 (function () {
-  const dropzone = document.getElementById('dropzone');
-  const fileInput = document.getElementById('fileInput');
-  const previewWrap = document.getElementById('previewWrap');
-  const previewImg = document.getElementById('previewImg');
-  const overlay = document.getElementById('overlay');
-  const previewStage = document.getElementById('previewStage');
-  const fileNameEl = document.getElementById('fileName');
-  const fileSizeEl = document.getElementById('fileSize');
-  const imgStats = document.getElementById('imgStats');
-  const runBtn = document.getElementById('runBtn');
-  const chooseBtn = document.getElementById('chooseBtn');
-  const statusEl = document.getElementById('status');
-  const emptyBox = document.getElementById('emptyBox');
-  const resultBox = document.getElementById('resultBox');
-  const resultText = document.getElementById('resultText');
-  const regionsEl = document.getElementById('regions');
-  const copyBtn = document.getElementById('copyBtn');
-  const downloadBtn = document.getElementById('downloadBtn');
-  const toastEl = document.getElementById('toast');
+  const $ = (id) => document.getElementById(id);
+
+  const dropzone = $('dropzone');
+  const fileInput = $('fileInput');
+  const previewWrap = $('previewWrap');
+  const previewImg = $('previewImg');
+  const overlay = $('overlay');
+  const queuePanel = $('queuePanel');
+  const queueList = $('queueList');
+  const queueTitle = $('queueTitle');
+  const queueSummary = $('queueSummary');
+  const fileNameEl = $('fileName');
+  const fileSizeEl = $('fileSize');
+  const imgStats = $('imgStats');
+  const runBtn = $('runBtn');
+  const addBtn = $('addBtn');
+  const clearQueueBtn = $('clearQueueBtn');
+  const statusEl = $('status');
+  const emptyBox = $('emptyBox');
+  const resultBox = $('resultBox');
+  const resultText = $('resultText');
+  const regionsEl = $('regions');
+  const copyBtn = $('copyBtn');
+  const downloadBtn = $('downloadBtn');
+  const tabResult = $('tabResult');
+  const tabHistory = $('tabHistory');
+  const historyCount = $('historyCount');
+  const resultPanel = $('resultPanel');
+  const historyPanel = $('historyPanel');
+  const historyList = $('historyList');
+  const historyEmpty = $('historyEmpty');
+  const clearHistoryBtn = $('clearHistoryBtn');
+  const toastEl = $('toast');
 
   const ALLOWED_EXT = ['.png', '.jpg', '.jpeg', '.bmp', '.webp', '.tif', '.tiff', '.gif'];
-  let currentFile = null;
-  let currentUrl = null;
-  let busy = false;
+  const STATUS_TEXT = { pending: '待识别', running: '识别中', done: '已完成', error: '失败' };
+
+  let queue = [];            // 待识别/已识别图片队列
+  let nextId = 1;
+  let activeItemId = null;   // 当前查看的队列项
+  let busy = false;          // 是否正在批量识别
+  let viewingHistory = null; // 当前正在查看的历史记录
+  let historyItems = [];
+  let historyError = '';
+  let currentTab = 'result';
+  let currentDisplayName = 'ocr_result';
 
   function toast(msg) {
     toastEl.textContent = msg;
     toastEl.classList.add('show');
     clearTimeout(toast._t);
-    toast._t = setTimeout(() => toastEl.classList.remove('show'), 1800);
+    toast._t = setTimeout(() => toastEl.classList.remove('show'), 2200);
   }
 
   function setStatus(msg, kind) {
@@ -262,90 +381,30 @@
 
   function extOf(name) {
     const i = name.lastIndexOf('.');
-    return i >= 0 ? name.slice(i).toLowerCase() : '.png';
+    return i >= 0 ? name.slice(i).toLowerCase() : '';
   }
 
+  function extFromType(type) {
+    type = (type || '').toLowerCase();
+    if (type === 'image/jpeg') return '.jpg';
+    if (type === 'image/png') return '.png';
+    if (type === 'image/gif') return '.gif';
+    if (type === 'image/bmp') return '.bmp';
+    if (type === 'image/webp') return '.webp';
+    if (type === 'image/tiff') return '.tif';
+    return '';
+  }
+
+  // ---------------- 结果面板 ----------------
   function clearOverlay() {
     const ctx = overlay.getContext('2d');
     ctx.clearRect(0, 0, overlay.width, overlay.height);
-  }
-
-  function selectFile(file) {
-    if (!file) return;
-    const ext = extOf(file.name || 'image.png');
-    if (!ALLOWED_EXT.includes(ext) && !(file.type || '').startsWith('image/')) {
-      setStatus('不支持的图片格式：' + (file.name || file.type) + '（支持 png/jpg/bmp/webp/tif/gif）', 'error');
-      return;
-    }
-    currentFile = file;
-    if (currentUrl) URL.revokeObjectURL(currentUrl);
-    currentUrl = URL.createObjectURL(file);
-    previewImg.onload = function () {
-      imgStats.textContent = previewImg.naturalWidth + ' × ' + previewImg.naturalHeight + ' px';
-    };
-    previewImg.src = currentUrl;
-
-    dropzone.style.display = 'none';
-    previewWrap.classList.add('show');
-    fileNameEl.textContent = file.name || '粘贴的图片';
-    fileSizeEl.textContent = humanSize(file.size);
-    runBtn.disabled = false;
-    runBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l14 9-14 9V3z"></path></svg>开始识别';
-
-    // 重置右侧结果
     overlay.classList.add('hidden');
-    resultBox.classList.add('hidden');
-    emptyBox.classList.remove('hidden');
-    copyBtn.classList.add('hidden');
-    downloadBtn.classList.add('hidden');
-    setStatus('图片已就绪，点击「开始识别」。');
   }
-
-  function resetFilePick() {
-    fileInput.value = '';
-  }
-
-  dropzone.addEventListener('click', () => fileInput.click());
-  chooseBtn.addEventListener('click', () => { resetFilePick(); fileInput.click(); });
-  fileInput.addEventListener('change', (e) => {
-    if (e.target.files && e.target.files[0]) selectFile(e.target.files[0]);
-    resetFilePick();
-  });
-
-  ['dragenter', 'dragover'].forEach(ev => {
-    dropzone.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); dropzone.classList.add('dragover'); });
-    previewWrap.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); });
-  });
-  ['dragleave', 'drop'].forEach(ev => {
-    dropzone.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); dropzone.classList.remove('dragover'); });
-  });
-  dropzone.addEventListener('drop', (e) => {
-    const files = e.dataTransfer && e.dataTransfer.files;
-    if (files && files[0]) selectFile(files[0]);
-  });
-  previewWrap.addEventListener('drop', (e) => {
-    const files = e.dataTransfer && e.dataTransfer.files;
-    if (files && files[0]) selectFile(files[0]);
-  });
-
-  document.addEventListener('paste', (e) => {
-    const items = (e.clipboardData && e.clipboardData.items) || [];
-    for (const it of items) {
-      if (it.kind === 'file' && it.type.startsWith('image/')) {
-        const f = it.getAsFile();
-        if (f) {
-          const ext = it.type.split('/')[1] || 'png';
-          const named = new File([f], '粘贴图片.' + (ext === 'jpeg' ? 'jpg' : ext), { type: it.type });
-          selectFile(named);
-          e.preventDefault();
-        }
-        break;
-      }
-    }
-  });
 
   function drawOverlay(img, regions) {
     const w = img.naturalWidth, h = img.naturalHeight;
+    if (!w || !h || !regions || regions.length === 0) { clearOverlay(); return; }
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     overlay.width = Math.round(w * dpr);
     overlay.height = Math.round(h * dpr);
@@ -381,74 +440,500 @@
     overlay.classList.remove('hidden');
   }
 
-  async function runOcr() {
-    if (!currentFile || busy) return;
-    busy = true;
-    runBtn.disabled = true;
-    runBtn.innerHTML = '<span class="spinner" style="border-top-color:#fff;border-color:rgba(255,255,255,.4);border-top-color:#fff"></span>识别中...';
-    setStatus('正在识别，首次使用可能需要下载模型，请稍候...', 'loading');
-    emptyBox.classList.add('hidden');
-    resultBox.classList.add('hidden');
-    overlay.classList.add('hidden');
-    try {
-      const url = '/api/ocr?filename=' + encodeURIComponent(currentFile.name || 'image.png');
-      const resp = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/octet-stream' },
-        body: currentFile,
+  function setPreview(src, regions) {
+    previewImg.onload = function () {
+      imgStats.textContent = previewImg.naturalWidth + ' × ' + previewImg.naturalHeight + ' px';
+      if (regions) drawOverlay(previewImg, regions);
+      else clearOverlay();
+    };
+    previewImg.src = src;
+    imgStats.textContent = '';
+  }
+
+  function renderRegions(regions) {
+    regionsEl.innerHTML = '';
+    if (!regions || regions.length === 0) {
+      regionsEl.innerHTML = '<div class="empty">未检测到文字</div>';
+      return;
+    }
+    regions.forEach((r, i) => {
+      const div = document.createElement('div');
+      div.className = 'region';
+      const idx = document.createElement('span');
+      idx.className = 'idx';
+      idx.textContent = String(i + 1);
+      const txt = document.createElement('span');
+      txt.className = 'txt';
+      txt.textContent = r.text || '(空)';
+      const conf = document.createElement('span');
+      conf.className = 'conf';
+      conf.textContent = (r.confidence == null ? '-' : (r.confidence * 100).toFixed(1) + '%');
+      div.appendChild(idx); div.appendChild(txt); div.appendChild(conf);
+      div.addEventListener('click', () => {
+        const start = resultText.value.indexOf(r.text);
+        if (start >= 0) { resultText.focus(); resultText.setSelectionRange(start, start + r.text.length); }
       });
-      let data;
-      try { data = await resp.json(); } catch (_) { throw new Error('服务器返回异常（HTTP ' + resp.status + '）'); }
-      if (!resp.ok || !data.ok) throw new Error(data.error || ('识别失败（HTTP ' + resp.status + '）'));
+      regionsEl.appendChild(div);
+    });
+  }
 
-      // 用返回的图片数据重新绘制标注
-      const img = new Image();
-      img.onload = () => drawOverlay(img, data.regions || []);
-      img.src = data.image;
+  function showResult(result, statusText) {
+    resultText.value = result.text || '';
+    renderRegions(result.regions || []);
+    emptyBox.classList.add('hidden');
+    resultBox.classList.remove('hidden');
+    setStatus(statusText, 'ok');
+  }
 
-      const regions = data.regions || [];
-      resultText.value = data.text || '';
-      regionsEl.innerHTML = '';
-      if (regions.length === 0) {
-        regionsEl.innerHTML = '<div class="empty">未检测到文字</div>';
-      } else {
-        regions.forEach((r, i) => {
-          const div = document.createElement('div');
-          div.className = 'region';
-          const idx = document.createElement('span');
-          idx.className = 'idx';
-          idx.textContent = String(i + 1);
-          const txt = document.createElement('span');
-          txt.className = 'txt';
-          txt.textContent = r.text || '(空)';
-          const conf = document.createElement('span');
-          conf.className = 'conf';
-          conf.textContent = (r.confidence == null ? '-' : (r.confidence * 100).toFixed(1) + '%');
-          div.appendChild(idx); div.appendChild(txt); div.appendChild(conf);
-          div.addEventListener('click', () => {
-            const ta = resultText;
-            const start = ta.value.indexOf(r.text);
-            if (start >= 0) { ta.focus(); ta.setSelectionRange(start, start + r.text.length); }
-          });
-          regionsEl.appendChild(div);
-        });
-      }
-      resultBox.classList.remove('hidden');
-      copyBtn.classList.remove('hidden');
-      downloadBtn.classList.remove('hidden');
-      const elapsed = data.elapsed_ms != null ? (data.elapsed_ms / 1000).toFixed(2) + ' 秒' : '';
-      setStatus('识别完成：共 ' + regions.length + ' 个文本区域' + (elapsed ? '，用时 ' + elapsed : ''), 'ok');
-    } catch (err) {
-      setStatus(String(err && err.message ? err.message : err), 'error');
-      emptyBox.classList.remove('hidden');
-    } finally {
-      busy = false;
-      runBtn.disabled = false;
-      runBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l14 9-14 9V3z"></path></svg>重新识别';
+  function hideResult(message, kind) {
+    resultBox.classList.add('hidden');
+    emptyBox.classList.remove('hidden');
+    if (message) setStatus(message, kind);
+  }
+
+  // ---------------- 标签页 ----------------
+  function setTab(tab) {
+    currentTab = tab;
+    tabResult.classList.toggle('active', tab === 'result');
+    tabHistory.classList.toggle('active', tab === 'history');
+    resultPanel.classList.toggle('hidden', tab !== 'result');
+    historyPanel.classList.toggle('hidden', tab !== 'history');
+    if (tab === 'history') loadHistory();
+  }
+  tabResult.addEventListener('click', () => setTab('result'));
+  tabHistory.addEventListener('click', () => setTab('history'));
+
+  // ---------------- 队列与批量识别 ----------------
+  function pendingCount() {
+    return queue.filter(it => it.status === 'pending' || it.status === 'error').length;
+  }
+
+  function renderQueue() {
+    queuePanel.classList.toggle('hidden', queue.length === 0);
+    if (queue.length === 0) { queueList.innerHTML = ''; return; }
+    queueTitle.textContent = '图片列表（' + queue.length + ' 张）';
+    const done = queue.filter(it => it.status === 'done').length;
+    const failed = queue.filter(it => it.status === 'error').length;
+    queueSummary.textContent = '已完成 ' + done + (failed ? ' · 失败 ' + failed : '');
+    queueList.innerHTML = '';
+    queue.forEach(item => {
+      const div = document.createElement('div');
+      div.className = 'queue-item' + (item.id === activeItemId && !viewingHistory ? ' active' : '');
+      div.title = item.name;
+      const img = document.createElement('img');
+      img.className = 'thumb';
+      img.src = item.url;
+      img.alt = '';
+      const info = document.createElement('div');
+      info.className = 'qinfo';
+      const nm = document.createElement('div');
+      nm.className = 'qname';
+      nm.textContent = item.name;
+      const meta = document.createElement('div');
+      meta.className = 'qmeta';
+      meta.textContent = humanSize(item.size) + (item.status === 'error' && item.error ? ' · ' + item.error : '');
+      info.appendChild(nm); info.appendChild(meta);
+      const badge = document.createElement('span');
+      badge.className = 'qbadge ' + item.status;
+      badge.textContent = STATUS_TEXT[item.status] || item.status;
+      const rm = document.createElement('button');
+      rm.className = 'qremove';
+      rm.type = 'button';
+      rm.textContent = '×';
+      rm.title = '移除';
+      rm.disabled = busy;
+      rm.addEventListener('click', (e) => { e.stopPropagation(); removeQueueItem(item.id); });
+      div.appendChild(img); div.appendChild(info); div.appendChild(badge); div.appendChild(rm);
+      div.addEventListener('click', () => { if (!busy || item.status !== 'running') selectQueueItem(item.id); });
+      queueList.appendChild(div);
+    });
+  }
+
+  function renderUI() {
+    const hasQueue = queue.length > 0;
+    const showWorkspace = hasQueue || viewingHistory !== null;
+    dropzone.style.display = showWorkspace ? 'none' : '';
+    previewWrap.classList.toggle('show', showWorkspace);
+    renderQueue();
+
+    runBtn.classList.toggle('hidden', !hasQueue);
+    clearQueueBtn.classList.toggle('hidden', !hasQueue);
+    addBtn.classList.toggle('hidden', !showWorkspace);
+    addBtn.disabled = busy;
+    clearQueueBtn.disabled = busy;
+    runBtn.disabled = busy;
+    const n = pendingCount();
+    if (busy) {
+      runBtn.innerHTML = '<span class="spinner" style="border-color:rgba(255,255,255,.4);border-top-color:#fff"></span>识别中...';
+    } else if (n > 0) {
+      runBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l14 9-14 9V3z"></path></svg>开始识别 (' + n + ')';
+    } else if (hasQueue) {
+      runBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l14 9-14 9V3z"></path></svg>重新识别全部';
     }
   }
 
-  runBtn.addEventListener('click', runOcr);
+  function displayQueueItem(item) {
+    if (!item) return;
+    activeItemId = item.id;
+    viewingHistory = null;
+    setTab('result');
+    currentDisplayName = item.name;
+    fileNameEl.textContent = item.name;
+    fileSizeEl.textContent = humanSize(item.size);
+    renderUI();
+    if (item.status === 'done' && item.result) {
+      setPreview(item.url, item.result.regions || []);
+      const elapsed = item.result.elapsed_ms != null ? '，用时 ' + (item.result.elapsed_ms / 1000).toFixed(2) + ' 秒' : '';
+      showResult(item.result, '识别完成：' + item.name + ' · 共 ' + (item.result.regions || []).length + ' 个文本区域' + elapsed);
+    } else if (item.status === 'running') {
+      setPreview(item.url, null);
+      hideResult('正在识别：' + item.name + ' ...', 'loading');
+    } else if (item.status === 'error') {
+      setPreview(item.url, null);
+      hideResult('识别失败：' + (item.error || '未知错误'), 'error');
+    } else {
+      setPreview(item.url, null);
+      const n = pendingCount();
+      hideResult(n > 1 ? '已选择 ' + queue.length + ' 张图片，点击「开始识别」批量处理。' : '图片已就绪，点击「开始识别」。');
+    }
+  }
+
+  function selectQueueItem(id) {
+    const item = queue.find(x => x.id === id);
+    if (item) displayQueueItem(item);
+  }
+
+  function addFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (files.length === 0) return;
+    let added = 0, rejected = 0;
+    const hadQueue = queue.length > 0;
+    files.forEach(f => {
+      let name = f.name || ('image' + (extFromType(f.type) || '.png'));
+      let ext = extOf(name);
+      let file = f;
+      if (!ALLOWED_EXT.includes(ext)) {
+        const tExt = extFromType(f.type);
+        if (tExt) {
+          name = name + tExt;
+          ext = tExt;
+          file = new File([f], name, { type: f.type });
+        } else {
+          rejected++;
+          return;
+        }
+      }
+      const item = {
+        id: nextId++,
+        file: file,
+        name: name,
+        size: file.size,
+        url: URL.createObjectURL(file),
+        status: 'pending',
+        result: null,
+        error: null,
+      };
+      queue.push(item);
+      added++;
+    });
+    if (added === 0) {
+      if (rejected) setStatus('不支持的图片格式（支持 png/jpg/bmp/webp/tif/gif）', 'error');
+      return;
+    }
+    if (rejected) toast('已忽略 ' + rejected + ' 个不支持的文件');
+    if (!hadQueue) {
+      displayQueueItem(queue[0]);
+    } else {
+      renderUI();
+      if (viewingHistory !== null) toast('已添加 ' + added + ' 张图片到列表');
+    }
+  }
+
+  function removeQueueItem(id) {
+    if (busy) return;
+    const idx = queue.findIndex(x => x.id === id);
+    if (idx < 0) return;
+    const item = queue[idx];
+    URL.revokeObjectURL(item.url);
+    queue.splice(idx, 1);
+    if (activeItemId === id) {
+      activeItemId = null;
+      if (viewingHistory === null) {
+        if (queue.length > 0) {
+          displayQueueItem(queue[Math.min(idx, queue.length - 1)]);
+          return;
+        }
+      }
+    }
+    renderUI();
+    if (queue.length === 0 && viewingHistory === null) resetView();
+  }
+
+  function clearQueue() {
+    if (busy) return;
+    queue.forEach(it => URL.revokeObjectURL(it.url));
+    queue = [];
+    activeItemId = null;
+    if (viewingHistory === null) { resetView(); }
+    else { renderUI(); }
+    setTab(currentTab);
+  }
+
+  function resetView() {
+    viewingHistory = null;
+    activeItemId = null;
+    previewImg.removeAttribute('src');
+    imgStats.textContent = '';
+    fileNameEl.textContent = '';
+    fileSizeEl.textContent = '';
+    clearOverlay();
+    hideResult('请先在左侧选择一张图片。');
+    renderUI();
+  }
+
+  async function runAll() {
+    if (busy || queue.length === 0) return;
+    let targets = queue.filter(it => it.status === 'pending' || it.status === 'error');
+    if (targets.length === 0) {
+      if (!confirm('列表中的图片都已识别，是否全部重新识别？')) return;
+      queue.forEach(it => { it.status = 'pending'; it.result = null; it.error = null; });
+      targets = queue.slice();
+    }
+    busy = true;
+    if (viewingHistory !== null) viewingHistory = null;
+    if (activeItemId === null || !queue.some(x => x.id === activeItemId)) {
+      activeItemId = targets[0].id;
+    }
+    renderUI();
+
+    let okCount = 0, failCount = 0;
+    for (let i = 0; i < targets.length; i++) {
+      const item = targets[i];
+      item.status = 'running';
+      renderUI();
+      if (activeItemId === item.id) {
+        displayQueueItem(item);
+      } else {
+        setStatus('正在批量识别 ' + (i + 1) + '/' + targets.length + '：' + item.name, 'loading');
+      }
+      try {
+        const url = '/api/ocr?filename=' + encodeURIComponent(item.name);
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body: item.file,
+        });
+        let data;
+        try { data = await resp.json(); } catch (_) { throw new Error('服务器返回异常（HTTP ' + resp.status + '）'); }
+        if (!resp.ok || !data.ok) throw new Error(data.error || ('识别失败（HTTP ' + resp.status + '）'));
+        item.status = 'done';
+        item.result = data;
+        okCount++;
+      } catch (err) {
+        item.status = 'error';
+        item.error = String(err && err.message ? err.message : err);
+        failCount++;
+      }
+      renderUI();
+      if (activeItemId === item.id) displayQueueItem(item);
+    }
+
+    busy = false;
+    const active = queue.find(x => x.id === activeItemId);
+    if (!active || (active.status !== 'done' && active.status !== 'error')) {
+      const first = queue.find(x => x.status === 'done') || queue.find(x => x.status === 'error') || queue[0];
+      activeItemId = first ? first.id : null;
+    }
+    const showItem = queue.find(x => x.id === activeItemId);
+    if (showItem) displayQueueItem(showItem);
+    else renderUI();
+    if (targets.length > 1) {
+      toast('批量识别完成：成功 ' + okCount + ' 张' + (failCount ? '，失败 ' + failCount + ' 张' : ''));
+    }
+    await loadHistory();
+  }
+
+  // ---------------- 历史记录 ----------------
+  async function loadHistory() {
+    try {
+      const resp = await fetch('/api/history');
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) throw new Error(data.error || '加载历史记录失败');
+      historyItems = data.items || [];
+      historyError = '';
+    } catch (err) {
+      historyItems = [];
+      historyError = String(err && err.message ? err.message : err);
+    }
+    historyCount.textContent = String(historyItems.length);
+    renderHistory();
+  }
+
+  function renderHistory() {
+    historyCount.textContent = String(historyItems.length);
+    clearHistoryBtn.classList.toggle('hidden', historyItems.length === 0);
+    if (historyError) {
+      historyEmpty.classList.remove('hidden');
+      historyEmpty.textContent = '加载历史记录失败：' + historyError;
+      historyList.innerHTML = '';
+      return;
+    }
+    if (historyItems.length === 0) {
+      historyEmpty.classList.remove('hidden');
+      historyEmpty.textContent = '暂无历史记录，识别图片后会自动保存在这里';
+      historyList.innerHTML = '';
+      return;
+    }
+    historyEmpty.classList.add('hidden');
+    historyList.innerHTML = '';
+    historyItems.forEach(item => {
+      const div = document.createElement('div');
+      div.className = 'history-item' + (viewingHistory && viewingHistory.id === item.id ? ' current' : '');
+      div.title = '点击查看该历史记录';
+      const img = document.createElement('img');
+      img.src = item.image_url;
+      img.alt = '';
+      img.loading = 'lazy';
+      const info = document.createElement('div');
+      info.className = 'hinfo';
+      const name = document.createElement('div');
+      name.className = 'hname';
+      name.textContent = item.filename || '未命名图片';
+      const snippet = document.createElement('div');
+      snippet.className = 'hsnippet';
+      const clean = (item.text || '').replace(/\s+/g, ' ').trim();
+      snippet.textContent = clean ? (clean.length > 60 ? clean.slice(0, 60) + '…' : clean) : '（未识别到文字）';
+      const meta = document.createElement('div');
+      meta.className = 'hmeta';
+      let metaText = (item.created_at || '') + ' · ' + ((item.regions || []).length) + ' 个文本区域';
+      if (typeof item.avg_confidence === 'number') {
+        metaText += ' · 平均置信度 ' + (item.avg_confidence * 100).toFixed(1) + '%';
+      }
+      meta.textContent = metaText;
+      info.appendChild(name); info.appendChild(snippet); info.appendChild(meta);
+      const actions = document.createElement('div');
+      actions.className = 'hactions';
+      const viewBtn = document.createElement('button');
+      viewBtn.className = 'btn btn-ghost';
+      viewBtn.type = 'button';
+      viewBtn.textContent = '查看';
+      viewBtn.addEventListener('click', (e) => { e.stopPropagation(); viewHistory(item); });
+      const delBtn = document.createElement('button');
+      delBtn.className = 'btn btn-danger-ghost';
+      delBtn.type = 'button';
+      delBtn.textContent = '删除';
+      delBtn.addEventListener('click', (e) => { e.stopPropagation(); deleteHistoryItem(item); });
+      actions.appendChild(viewBtn); actions.appendChild(delBtn);
+      div.appendChild(img); div.appendChild(info); div.appendChild(actions);
+      div.addEventListener('click', () => viewHistory(item));
+      historyList.appendChild(div);
+    });
+  }
+
+  function viewHistory(item) {
+    if (busy) { toast('正在识别中，请稍候'); return; }
+    viewingHistory = item;
+    activeItemId = null;
+    currentDisplayName = item.filename || 'ocr_result';
+    fileNameEl.textContent = item.filename || '未命名图片';
+    fileSizeEl.textContent = item.created_at || '';
+    setTab('result');
+    renderUI();
+    setPreview(item.image_url, item.regions || []);
+    const elapsed = item.elapsed_ms != null ? '，用时 ' + (item.elapsed_ms / 1000).toFixed(2) + ' 秒' : '';
+    let statusText = '历史记录：' + (item.filename || '') + ' · ' + (item.created_at || '') +
+      ' · 共 ' + ((item.regions || []).length) + ' 个文本区域' + elapsed;
+    if (typeof item.avg_confidence === 'number') {
+      statusText += ' · 平均置信度 ' + (item.avg_confidence * 100).toFixed(1) + '%';
+    }
+    showResult(item, statusText);
+    renderQueue();
+    renderHistory();
+  }
+
+  async function deleteHistoryItem(item) {
+    if (busy) return;
+    if (!confirm('确定删除历史记录「' + (item.filename || '') + '」？')) return;
+    try {
+      const resp = await fetch('/api/history/' + encodeURIComponent(item.id), { method: 'DELETE' });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) throw new Error(data.error || '删除失败');
+      if (viewingHistory && viewingHistory.id === item.id) {
+        viewingHistory = null;
+        if (queue.length > 0) displayQueueItem(queue.find(x => x.id === activeItemId) || queue[0]);
+        else resetView();
+      }
+      await loadHistory();
+      toast('已删除历史记录');
+    } catch (err) {
+      toast('删除失败：' + (err && err.message ? err.message : err));
+    }
+  }
+
+  async function clearAllHistory() {
+    if (busy) return;
+    if (!confirm('确定清空全部历史记录？此操作不可恢复。')) return;
+    try {
+      const resp = await fetch('/api/history', { method: 'DELETE' });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) throw new Error(data.error || '清空失败');
+      if (viewingHistory) {
+        viewingHistory = null;
+        if (queue.length > 0) displayQueueItem(queue.find(x => x.id === activeItemId) || queue[0]);
+        else resetView();
+      }
+      await loadHistory();
+      toast('已清空历史记录');
+    } catch (err) {
+      toast('清空失败：' + (err && err.message ? err.message : err));
+    }
+  }
+
+  // ---------------- 事件绑定 ----------------
+  dropzone.addEventListener('click', () => fileInput.click());
+  addBtn.addEventListener('click', () => { fileInput.value = ''; fileInput.click(); });
+  fileInput.addEventListener('change', (e) => {
+    addFiles(e.target.files);
+    fileInput.value = '';
+  });
+  runBtn.addEventListener('click', runAll);
+  clearQueueBtn.addEventListener('click', clearQueue);
+  clearHistoryBtn.addEventListener('click', clearAllHistory);
+
+  ['dragenter', 'dragover'].forEach(ev => {
+    dropzone.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); dropzone.classList.add('dragover'); });
+    previewWrap.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); });
+  });
+  ['dragleave', 'drop'].forEach(ev => {
+    dropzone.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); dropzone.classList.remove('dragover'); });
+  });
+  const handleDrop = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    if (busy) { toast('正在识别中，请稍候'); return; }
+    const files = e.dataTransfer && e.dataTransfer.files;
+    if (files && files.length) addFiles(files);
+  };
+  dropzone.addEventListener('drop', handleDrop);
+  previewWrap.addEventListener('drop', handleDrop);
+
+  document.addEventListener('paste', (e) => {
+    if (busy) return;
+    const items = (e.clipboardData && e.clipboardData.items) || [];
+    const files = [];
+    for (const it of items) {
+      if (it.kind === 'file' && (it.type || '').startsWith('image/')) {
+        const f = it.getAsFile();
+        if (f) {
+          const ext = extFromType(it.type) || '.png';
+          files.push(new File([f], '粘贴图片_' + Date.now() + ext, { type: it.type }));
+        }
+      }
+    }
+    if (files.length) {
+      addFiles(files);
+      e.preventDefault();
+    }
+  });
 
   copyBtn.addEventListener('click', async () => {
     const txt = resultText.value || '';
@@ -464,7 +949,7 @@
 
   downloadBtn.addEventListener('click', () => {
     const txt = resultText.value || '';
-    const base = (currentFile && currentFile.name ? currentFile.name.replace(/\.[^.]+$/, '') : 'ocr_result');
+    const base = (currentDisplayName || 'ocr_result').replace(/\.[^.]+$/, '');
     const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -472,6 +957,10 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
+
+  // 初始化
+  renderUI();
+  loadHistory();
 })();
 </script>
 </body>

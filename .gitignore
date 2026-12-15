@@ -16,3 +16,5 @@ runtime/
 *.log
 .env
 .env.local
+legacy/web/history/
+history/
