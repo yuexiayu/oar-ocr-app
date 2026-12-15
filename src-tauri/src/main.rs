@@ -2,35 +2,37 @@
 
 mod ocr;
 
-use std::sync::Mutex;
+use ocr::OcrQueue;
 use tauri::ipc::{InvokeBody, Request};
 use tauri_plugin_dialog::DialogExt;
 
-static OCR_LOCK: Mutex<()> = Mutex::new(());
-
 #[tauri::command]
-fn engine_available() -> bool {
-    ocr::executable().is_ok()
+fn engine_backend(queue: tauri::State<'_, OcrQueue>) -> Result<&'static str, String> {
+    queue.backend()
 }
 
 #[tauri::command]
-async fn recognize(request: Request<'_>) -> Result<ocr::Page, String> {
-    let ext = request
-        .headers()
-        .get("x-image-ext")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("");
+fn cancel_ocr(queue: tauri::State<'_, OcrQueue>, job_id: String) -> bool {
+    queue.cancel(&job_id)
+}
+
+#[tauri::command]
+async fn recognize(
+    request: Request<'_>,
+    queue: tauri::State<'_, OcrQueue>,
+) -> Result<ocr::Page, String> {
+    let header = |key: &str| {
+        request
+            .headers()
+            .get(key)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("")
+    };
     let InvokeBody::Raw(bytes) = request.body() else {
         return Err("需要图片二进制数据".into());
     };
-    ocr::validate(ext, bytes.len())?;
-    let (bytes, ext) = (bytes.clone(), ext.to_owned());
-    tauri::async_runtime::spawn_blocking(move || {
-        let _guard = OCR_LOCK.try_lock().map_err(|_| "识别任务正在运行")?;
-        ocr::recognize(&bytes, &ext)
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    let result = queue.submit(header("x-job-id"), bytes, header("x-image-ext"))?;
+    result.await.map_err(|_| "识别线程已停止".to_owned())?
 }
 
 #[tauri::command]
@@ -61,9 +63,11 @@ async fn save_text(app: tauri::AppHandle, text: String) -> Result<bool, String> 
 
 fn main() {
     tauri::Builder::default()
+        .manage(OcrQueue::new())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
-            engine_available,
+            engine_backend,
+            cancel_ocr,
             recognize,
             save_text
         ])

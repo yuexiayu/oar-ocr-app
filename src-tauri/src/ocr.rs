@@ -1,3 +1,7 @@
+mod native;
+mod queue;
+pub use queue::OcrQueue;
+
 use serde::{Deserialize, Serialize};
 use std::{
     env,
@@ -5,6 +9,7 @@ use std::{
     io::{Read, Write},
     path::PathBuf,
     process::{Command, Stdio},
+    sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
 };
 use wait_timeout::ChildExt;
@@ -61,7 +66,7 @@ pub fn validate(ext: &str, size: usize) -> Result<(), String> {
     Ok(())
 }
 
-pub fn executable() -> Result<PathBuf, String> {
+fn executable() -> Result<PathBuf, String> {
     if let Some(path) = env::var_os("OAR_EXE").map(PathBuf::from) {
         return path
             .canonicalize()
@@ -85,6 +90,21 @@ pub fn executable() -> Result<PathBuf, String> {
         .ok_or_else(|| "未找到 oar，请设置 OAR_EXE 或将 oar 放到客户端旁，再启动应用。".into())
 }
 
+fn page(regions: Vec<Region>, orientation_angle: Option<f64>, elapsed_ms: u128) -> Page {
+    let text = regions
+        .iter()
+        .map(|r| r.text.as_str())
+        .filter(|t| !t.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n");
+    Page {
+        text,
+        regions,
+        elapsed_ms,
+        orientation_angle,
+    }
+}
+
 fn parse(stdout: &[u8], elapsed_ms: u128) -> Result<Page, String> {
     let raw: RawPage = serde_json::from_slice(stdout)
         .map_err(|e| format!("识别输出格式不兼容，请核对 oar 版本。{e}"))?;
@@ -97,21 +117,59 @@ fn parse(stdout: &[u8], elapsed_ms: u128) -> Result<Page, String> {
             points: item.bounding_box.unwrap_or_default().points,
         })
         .collect();
-    let text = regions
-        .iter()
-        .map(|r| r.text.as_str())
-        .filter(|t| !t.is_empty())
-        .collect::<Vec<_>>()
-        .join("\n");
-    Ok(Page {
-        text,
-        regions,
-        elapsed_ms,
-        orientation_angle: raw.orientation_angle,
-    })
+    Ok(page(regions, raw.orientation_angle, elapsed_ms))
 }
 
-fn run(exe: PathBuf, bytes: &[u8], ext: &str) -> std::io::Result<Result<Page, String>> {
+const CANCELLED: &str = "已取消识别";
+
+fn check_cancel(stop: &AtomicBool) -> Result<(), String> {
+    if stop.load(Ordering::Acquire) {
+        Err(CANCELLED.into())
+    } else {
+        Ok(())
+    }
+}
+
+#[derive(Clone)]
+enum Backend {
+    Native(PathBuf),
+    Cli(PathBuf),
+}
+
+impl Backend {
+    fn detect() -> Result<Self, String> {
+        let mode = env::var("OAR_BACKEND").unwrap_or_else(|_| "auto".into());
+        if mode == "cli" {
+            return executable().map(Self::Cli);
+        }
+        if !matches!(mode.as_str(), "auto" | "native") {
+            return Err("OAR_BACKEND 只支持 auto、native 或 cli".into());
+        }
+        if let Some(dir) = native::model_dir() {
+            return Ok(Self::Native(dir));
+        }
+        if mode == "auto" {
+            if let Ok(exe) = executable() {
+                return Ok(Self::Cli(exe));
+            }
+        }
+        Err("未找到完整的 Tiny 模型，请运行 scripts/prepare-models.ps1 并检查 OAR_HOME。".into())
+    }
+
+    fn name(&self) -> &'static str {
+        match self {
+            Self::Native(_) => "native",
+            Self::Cli(_) => "cli",
+        }
+    }
+}
+
+fn run_cli(
+    exe: &PathBuf,
+    bytes: &[u8],
+    ext: &str,
+    stop: &AtomicBool,
+) -> std::io::Result<Result<Page, String>> {
     let dir = tempfile::tempdir()?;
     let input = dir.path().join(format!("input.{ext}"));
     File::create(&input)?.write_all(bytes)?;
@@ -130,10 +188,17 @@ fn run(exe: PathBuf, bytes: &[u8], ext: &str) -> std::io::Result<Result<Page, St
     }
     let start = Instant::now();
     let mut child = cmd.spawn()?;
-    let Some(status) = child.wait_timeout(Duration::from_secs(600))? else {
-        let _ = child.kill();
-        child.wait()?;
-        return Ok(Err("识别超时，请检查模型是否就绪或缩小图片。".into()));
+    let status = loop {
+        if stop.load(Ordering::Acquire) || start.elapsed() >= Duration::from_secs(600) {
+            let _ = child.kill();
+            child.wait()?;
+            return Ok(
+                check_cancel(stop).and(Err("识别超时，请检查模型是否就绪或缩小图片。".into()))
+            );
+        }
+        if let Some(status) = child.wait_timeout(Duration::from_millis(50))? {
+            break status;
+        }
     };
     let elapsed = start.elapsed().as_millis();
     drop(cmd);
@@ -151,14 +216,98 @@ fn run(exe: PathBuf, bytes: &[u8], ext: &str) -> std::io::Result<Result<Page, St
     Ok(parse(&buf, elapsed))
 }
 
-pub fn recognize(bytes: &[u8], ext: &str) -> Result<Page, String> {
-    validate(ext, bytes.len())?;
-    run(executable()?, bytes, ext).map_err(|e| format!("调用识别程序失败，{e}"))?
+// This object lives exclusively on the OCR worker. No model lock on the IPC thread.
+struct Engine {
+    backend: Backend,
+    resident: Option<native::Resident>,
+}
+
+impl Engine {
+    fn new(backend: Backend) -> Self {
+        Self {
+            backend,
+            resident: None,
+        }
+    }
+
+    fn recognize(&mut self, bytes: &[u8], ext: &str, stop: &AtomicBool) -> Result<Page, String> {
+        validate(ext, bytes.len())?;
+        check_cancel(stop)?;
+        let started = Instant::now();
+        let mut result = match &self.backend {
+            Backend::Native(dir) => {
+                let image = native::decode(bytes)?;
+                check_cancel(stop)?;
+                if self.resident.is_none() {
+                    self.resident = Some(native::Resident::load(dir)?);
+                }
+                check_cancel(stop)?;
+                self.resident.as_ref().unwrap().predict(image)?
+            }
+            Backend::Cli(exe) => {
+                run_cli(exe, bytes, ext, stop).map_err(|e| format!("调用识别程序失败，{e}"))??
+            }
+        };
+        check_cancel(stop)?;
+        result.elapsed_ms = started.elapsed().as_millis();
+        Ok(result)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    const NOTICE: &[u8] = include_bytes!("../../tests/fixtures/课程通知.png");
+    const SCREENSHOT: &[u8] = include_bytes!("../../tests/fixtures/web-screenshot.png");
+
+    fn equivalent(expected: &Page, actual: &Page) {
+        assert_eq!(expected.text, actual.text);
+        assert_eq!(expected.regions.len(), actual.regions.len());
+        assert_eq!(expected.orientation_angle, actual.orientation_angle);
+        for (a, b) in expected.regions.iter().zip(&actual.regions) {
+            assert_eq!(a.text, b.text);
+            match (a.confidence, b.confidence) {
+                (Some(x), Some(y)) => assert!((x - y).abs() < 1e-5, "confidence {x} vs {y}"),
+                (None, None) => (),
+                _ => panic!("missing confidence"),
+            }
+            assert_eq!(a.points.len(), b.points.len());
+            for (p, q) in a.points.iter().zip(&b.points) {
+                assert!((p.x - q.x).abs() < 0.01 && (p.y - q.y).abs() < 0.01);
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "run in release mode with both Tiny and oar CLI 0.11.2"]
+    fn compare_backends() {
+        let stop = AtomicBool::new(false);
+        for (name, input) in [("notice", NOTICE), ("screenshot", SCREENSHOT)] {
+            let mut native = Engine::new(Backend::Native(native::model_dir().unwrap()));
+            let mut cli = Engine::new(Backend::Cli(executable().unwrap()));
+            let mut native_times = vec![];
+            let mut cli_times = vec![];
+            for n in 0..11 {
+                let a = cli.recognize(input, "png", &stop).unwrap();
+                let b = native.recognize(input, "png", &stop).unwrap();
+                equivalent(&a, &b);
+                if n == 0 {
+                    println!(
+                        "{name} {} regions, first CLI/native: {}/{} ms",
+                        a.regions.len(),
+                        a.elapsed_ms,
+                        b.elapsed_ms
+                    );
+                } else {
+                    cli_times.push(a.elapsed_ms);
+                    native_times.push(b.elapsed_ms);
+                }
+            }
+            cli_times.sort();
+            native_times.sort();
+            println!("{name} repeat CLI: {cli_times:?} ms, native: {native_times:?} ms");
+        }
+    }
     #[test]
     fn upload_limits() {
         assert!(validate("png", 60 * 1024 * 1024).is_ok());
@@ -181,14 +330,17 @@ mod tests {
         assert!(parse(b"{}", 0).is_err());
     }
     #[test]
-    #[ignore = "requires oar and its models"]
+    #[ignore = "requires local Tiny models"]
     fn local_ocr() {
-        let page = recognize(
-            include_bytes!("../../tests/fixtures/web-screenshot.png"),
-            "png",
-        )
-        .unwrap();
-        println!("{}", page.text);
+        let mut engine = Engine::new(Backend::Native(
+            native::model_dir().expect("missing Tiny models"),
+        ));
+        let stop = AtomicBool::new(false);
+        let page = engine.recognize(SCREENSHOT, "png", &stop).unwrap();
+        // A second call must succeed without reopening the model files.
+        engine.backend = Backend::Native(PathBuf::from("does-not-exist"));
+        let notice = engine.recognize(NOTICE, "png", &stop).unwrap();
+        assert!(notice.text.contains("实验主题"));
         assert!(page.text.to_uppercase().contains("OCR"));
         assert!(page.regions.iter().any(|r| r.points.len() >= 4));
     }

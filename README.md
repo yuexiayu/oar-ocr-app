@@ -2,7 +2,7 @@
 
 智能媒体课程大作业。导入一张讲义、截图或票据，在图片上查看文字区域，点击编号定位原文，校对后复制或保存为 UTF-8 TXT。
 
-**当前主线是 Windows 桌面客户端。** Vue 3 和 TypeScript 负责界面，Tauri 2 的 Rust 命令调用本地 `oar`。原版 Python 服务保留为独立的 [Web 版](legacy/web/README.md)，也可用于前端联调。
+**当前主线是 Windows 桌面客户端。** Vue 3 和 TypeScript 负责界面，Tauri 2 的 Rust 后台线程直接运行 `oar-ocr`。首次识别加载模型，后续复用，原生模式下不写临时图片。可随时取消识别，保留当前校对稿。原版 Python 服务保留为独立的 [Web 版](legacy/web/README.md)，也可用于前端联调。
 
 [开发文档](docs/智能图像文字检测与识别系统-开发文档.md)　 [离线阅读版](docs/智能图像文字检测与识别系统-开发文档.html)　 [OCR 选型](docs/ocr/OCR开源方案选型.md)　 [模型校验清单](docs/ocr/OCR候选模型清单.json)
 
@@ -15,7 +15,7 @@
 | 想做的事 | 从仓库根目录运行 | 前提 |
 | --- | --- | --- |
 | 开发桌面端 | `pnpm exec tauri dev` | 先完成以下安装，开发服务器占用 1420 端口 |
-| 运行本地发布版 | 双击 `desktop.bat` | 本地已构建，已准备引擎和模型 |
+| 运行本地发布版 | 双击 `desktop.bat` | 本地已构建，已准备模型 |
 | 使用原版网页 | 双击 `start.bat` | Python 3.8+、oar 和模型，无需前端构建 |
 | 单独开发 Vue 界面 | 先启动原版服务，再执行 `pnpm dev` | 访问 Vite 提示的地址，确认原版服务监听 127.0.0.1:8765 |
 
@@ -31,16 +31,16 @@ pnpm install --frozen-lockfile
 
 ### 2. 准备本地 OCR
 
-已有可用的 `oar.exe` 时，跳过编译命令，设置 `OAR_EXE` 指向它的完整路径。项目验证使用 [oar-ocr-cli 0.11.2](https://github.com/GreatV/oar-ocr/tree/v0.11.2/oar-ocr-cli)。首次编译需要联网下载依赖。
+桌面端集成 [oar-ocr 0.11.2](https://github.com/GreatV/oar-ocr/tree/v0.11.2)，无需单独安装命令行程序。首次编译需要下载依赖和 ONNX Runtime。运行以下命令准备 PP-OCRv6 Tiny 的两个 ONNX 文件与字典，脚本会核对 SHA-256。
 
 ```powershell
-cargo install oar-ocr-cli --version 0.11.2 --locked
-oar --version
 .\scripts\prepare-models.ps1
 $env:OAR_HOME = (Resolve-Path .\runtime\models).Path
 ```
 
-脚本下载并核对 PP-OCRv6 Tiny 的两个 ONNX 文件与字典。已有文件会重新校验，哈希不符会停止。可将已验证的执行文件和必要 DLL 放入 `runtime/`，启动脚本会使用它们。直接运行开发命令时，若引擎不在 PATH，需在当前终端设置 `$env:OAR_EXE = (Resolve-Path .\runtime\oar.exe).Path`。
+默认 `OAR_BACKEND=auto`，优先使用本地模型，找不到完整模型时才尝试命令行。离线演示建议设置 `$env:OAR_BACKEND = 'native'`，缺文件时直接提示。原生模式下单边最多 16384 像素，总像素最多 3200 万。取消时立即恢复编辑，已进入推理的任务会在返回后丢弃结果。
+
+仅在使用原版 Web、对照测试或强制命令行模式（`$env:OAR_BACKEND = 'cli'`）时需要额外安装 `cargo install oar-ocr-cli --version 0.11.2 --locked`。也可设置 `OAR_EXE` 指向已有的 `oar.exe`，并备齐其依赖。
 
 ### 3. 运行并检查结果
 
@@ -56,19 +56,21 @@ pnpm exec tauri dev
 pnpm test
 pnpm build
 cargo test --manifest-path src-tauri/Cargo.toml --locked
-# 需要已配置的 oar 和模型
-cargo test --manifest-path src-tauri/Cargo.toml --locked local_ocr -- --ignored --nocapture
 pnpm exec tauri build --no-bundle
+# 需要本地 Tiny 模型。以下发布模式测试使用上一步生成的 dist
+cargo test --manifest-path src-tauri/Cargo.toml --locked --release --features tauri/custom-protocol local_ocr -- --ignored
+# 另需 oar CLI 0.11.2，逐区域核对两种后端并计时
+cargo test --manifest-path src-tauri/Cargo.toml --locked --release --features tauri/custom-protocol compare_backends -- --ignored --nocapture
 ```
 
-Windows 主程序输出到 `src-tauri/target/release/oar-ocr-app.exe`。该命令只生成客户端，换机时另带引擎、依赖和模型。详见[开发文档第 08 节](docs/智能图像文字检测与识别系统-开发文档.md)。仓库没有预置可执行文件或模型权重。
+Windows 主程序输出到 `src-tauri/target/release/oar-ocr-app.exe`。原生模式换机时携带同目录生成的 `DirectML.dll`，把 `runtime/models` 复制到主程序旁的 `models` 文件夹。详见[开发文档第 08 节](docs/智能图像文字检测与识别系统-开发文档.md)。仓库没有预置可执行文件或模型权重。
 
 ## 仓库地图
 
 | 位置 | 维护内容 |
 | --- | --- |
 | `src/` | Vue 工作台、Pinia 状态、图片校验和桌面／网页通信适配 |
-| `src-tauri/` | Rust 命令、OCR 进程管理、结果解析和原生保存对话框 |
+| `src-tauri/` | Rust 命令、常驻模型、任务队列、CLI 兼容层和原生保存对话框 |
 | `tests/` | 前端逻辑测试和可复现的图片样例，Rust 测试在对应模块内 |
 | `legacy/web/` | 原版 Python 与 HTML 应用，保留兼容入口 |
 | `scripts/` | 获取和验证模型、生成离线文档 |

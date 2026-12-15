@@ -1,0 +1,79 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createPinia } from 'pinia'
+import type { Page } from '../src/document.ts'
+
+const jobs: { id: string, resolve: (value: Page) => void, reject: (e: Error) => void }[] = []
+const cancelled: string[] = []
+
+// Use the real desktop bridge, with controlled IPC response timing.
+Object.assign(globalThis, {
+  isTauri: true,
+  window: {
+    confirm: () => true,
+    __TAURI_INTERNALS__: {
+      async invoke(cmd: string, args: any, opts: any) {
+        if (cmd === 'cancel_ocr') return cancelled.push(args.jobId)
+        assert.equal(cmd, 'recognize')
+        assert.ok(args instanceof ArrayBuffer)
+        assert.equal(opts.headers['x-image-ext'], 'png')
+        return new Promise<Page>((resolve, reject) => {
+          jobs.push({ id: opts.headers['x-job-id'], resolve, reject })
+        })
+      }
+    }
+  }
+})
+const { useWorkbench } = await import('../src/workbench.ts')
+const tick = () => new Promise<void>(resolve => setImmediate(resolve))
+const result = (text: string): Page => ({ text, regions: [], orientation_angle: null, elapsed_ms: 20 })
+const file = new File(['image'], '通知.png')
+
+test('取消后立即重试，迟到的结果不能覆盖新稿或结束下一次任务', async () => {
+  const doc = useWorkbench(createPinia())
+  doc.select(file)
+  const first = doc.run()
+  await tick()
+  const old = jobs.at(-1)!
+  doc.cancel()
+  assert.ok(old.id)
+  assert.equal(cancelled.at(-1), old.id)
+  assert.equal(doc.busy, false)
+  const second = doc.run()
+  await tick()
+  const next = jobs.at(-1)!
+  assert.notEqual(next.id, old.id)
+  old.resolve(result('旧结果'))
+  await first
+  assert.equal(doc.busy, true)
+  assert.equal(doc.draft, '')
+  next.resolve(result('新结果'))
+  await second
+  assert.equal(doc.draft, '新结果')
+  assert.equal(doc.busy, false)
+  URL.revokeObjectURL(doc.preview)
+})
+
+test('取消重新识别保留手改稿，旧任务失败不弹错，读图时取消不提交', async () => {
+  const doc = useWorkbench(createPinia())
+  doc.select(file)
+  const initial = doc.run()
+  await tick()
+  jobs.at(-1)!.resolve(result('原文'))
+  await initial
+  doc.draft = '已校对'
+  const retry = doc.run()
+  await tick()
+  doc.cancel()
+  jobs.at(-1)!.reject(new Error('已取消识别'))
+  await retry
+  assert.equal(doc.error, '')
+  assert.equal(doc.draft, '已校对')
+  assert.equal(doc.page?.text, '原文')
+  const count = jobs.length
+  const reading = doc.run()
+  doc.cancel()
+  await reading
+  assert.equal(jobs.length, count)
+  URL.revokeObjectURL(doc.preview)
+})
