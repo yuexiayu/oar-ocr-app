@@ -1,4 +1,4 @@
-export type Task = 'zh' | 'en' | 'summary' | 'analysis'
+export type Task = 'zh' | 'en' | 'summary' | 'analysis' | 'correct'
 export interface Finding { label: string; text: string; source: number | null }
 
 export function endpointFor(base: string) {

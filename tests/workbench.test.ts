@@ -137,3 +137,23 @@ test('取消批量任务时保留已完成项，迟到的结果不会启动下�
   assert.deepEqual(doc.items.map(item => item.state), ['done', 'pending', 'pending'])
   await doc.clear()
 })
+
+test('修订只能应用到当前快照，撤销恢复人工稿，重新编辑后清除旧撤销状态',async()=>{
+  const doc=useWorkbench(createPinia())
+  doc.select(file)
+  const run=doc.run()
+  await tick()
+  jobs.at(-1)!.resolve(result('初稿'))
+  await run
+  doc.draft='手改稿'
+  assert.equal(doc.revise('初稿','过期'),false)
+  assert.ok(doc.revise('手改稿','已修订'))
+  assert.equal(doc.page?.text,'初稿')
+  doc.undoReview()
+  assert.equal(doc.draft,'手改稿')
+  doc.revise('手改稿','新修订')
+  doc.draft='继续编辑'
+  doc.undoReview()
+  assert.equal(doc.draft,'继续编辑')
+  URL.revokeObjectURL(doc.preview)
+})

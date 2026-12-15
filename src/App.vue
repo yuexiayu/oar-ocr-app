@@ -4,6 +4,7 @@ import { ScanText, ImagePlus, Upload, FileText, Copy, LoaderCircle, ScanLine, Ey
 import HistoryDialog from './HistoryDialog.vue'
 import ExportDialog from './ExportDialog.vue'
 import ScanDialog from './ScanDialog.vue'
+import RetryDialog from './RetryDialog.vue'
 import AiDialog from './AiDialog.vue'
 import { useWorkbench } from './workbench'
 import { desktop, engineBackend, saveDocument, type Backend } from './bridge'
@@ -11,6 +12,7 @@ import { regionRange } from './document'
 
 const doc = useWorkbench()
 const picker = ref<HTMLInputElement>()
+const assistant = ref<InstanceType<typeof AiDialog>>()
 const editor = ref<HTMLTextAreaElement>()
 const rows = ref<HTMLElement>()
 const backend = ref<Backend>()
@@ -143,7 +145,7 @@ onUnmounted(() => {
             <div v-else class="sheet">
               <img :key="doc.preview" :src="doc.preview" alt="待识别图片" @load="loaded" @error="failedPreview = true">
               <svg v-if="imageSize && overlay && doc.page" :viewBox="'0 0 ' + doc.dimensions.width + ' ' + doc.dimensions.height" class="overlay">
-                <g v-for="(line, i) in rawRows" :key="i" :class="{ selected: doc.selected === i }" @click="focusRegion(i)">
+                <g v-for="(line, i) in rawRows" :key="i" :class="{ selected: doc.selected === i, low: line.confidence!=null && line.confidence<0.75 }" @click="focusRegion(i)">
                   <template v-if="line.points.length >= 3">
                     <polygon :points="line.points.map(p => p.x + ',' + p.y).join(' ')" vector-effect="non-scaling-stroke"/>
                     <text :x="line.points[0].x" :y="Math.max(doc.dimensions.width / 45, line.points[0].y - 3)" :font-size="doc.dimensions.width / 45">{{ i + 1 }}</text>
@@ -176,7 +178,7 @@ onUnmounted(() => {
             <ExportDialog/>
           </div>
           <div class="status"><div aria-live="polite">{{ doc.message || status }} <span v-if="doc.edited">已编辑</span></div>
-            <AiDialog v-if="desktop" :editor="editor"/>
+            <AiDialog ref="assistant" v-if="desktop" :editor="editor"/>
           </div>
           <div v-if="doc.error" class="notice" role="alert">{{ doc.error }}</div>
           <div v-if="!doc.page" class="empty">
@@ -185,11 +187,16 @@ onUnmounted(() => {
           </div>
           <template v-else>
             <textarea ref="editor" v-model="doc.draft" :readonly="doc.busy" aria-label="识别全文" spellcheck="false" placeholder="未识别到文字，可重新选择图片。"/>
+            <div class="review-tools" v-if="desktop">
+              <button class="quiet" :disabled="doc.busy || !doc.draft" @click="assistant?.openReview()">智能纠错</button>
+              <RetryDialog/>
+              <button class="quiet" v-if="doc.active?.undo!==undefined" :disabled="doc.busy" @click="doc.undoReview">撤销修订</button>
+            </div>
             <div class="caption">原始文字区域<span>置信度</span></div>
             <div ref="rows" class="rows">
               <button v-for="(line, i) in rawRows" :key="i" :aria-pressed="doc.selected === i" @click="focusRegion(i)">
                 <b>{{ i + 1 }}</b><span>{{ line.text || '空行' }}</span>
-                <small>{{ line.confidence == null ? '—' : (line.confidence * 100).toFixed(1) + '%' }}</small>
+                <small :class="{uncertain:line.confidence!=null && line.confidence<0.75}">{{ line.confidence!=null && line.confidence<0.75 ? '待复核 ' : '' }}{{ line.confidence == null ? '—' : (line.confidence * 100).toFixed(1) + '%' }}</small>
               </button>
             </div>
           </template>

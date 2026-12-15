@@ -70,12 +70,16 @@ fn instruction(task: &str) -> Result<String, String> {
         "zh" => "翻译为简体中文。保留数字、专名、单位和换行，只输出译文。",
         "en" => "翻译为英文。保留数字、专名、单位和换行，只输出译文。",
         "summary" => "用简体中文给出精炼摘要和关键词。每个关键词单列一项。类别为摘要、关键词。",
+        "correct" => "校对中文 OCR 错别字、断行和段落，必须保留人名、日期、金额、编号及单位。只建议有依据的最小修改。",
         "analysis" => {
             "用简体中文提取主题、关键事实、日期、金额、行动项与待核对的疑点。没有依据的项目省略。"
         }
         _ => return Err("未知分析任务".into()),
     };
     let schema = match task {
+        "correct" => {
+            r#"只输出 JSON 数组，最多 30 项。格式为 {"line":1,"before":"原片段","after":"替换片段","reason":"简短原因"}。before 必须逐字匹配从指定行开始的唯一片段，跨行用 JSON 换行符，建议间不得重叠。无建议输出 []。"#
+        }
         "summary" | "analysis" => {
             r#"只返回 JSON 数组，每项格式为 {"label":"类别","text":"内容","line":1,"quote":"对应行的原文片段"}。line 为临时行号，quote 必须逐字来自该行。无依据时 line 为 0，quote 为空。最多 30 项。"#
         }
@@ -182,6 +186,7 @@ mod tests {
             assert!(checked_url(url).is_err());
         }
         assert!(check_key("x\r\n").is_err());
+        assert!(instruction("correct").unwrap().contains("before"));
         assert!(instruction("unknown").is_err());
     }
 

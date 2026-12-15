@@ -111,3 +111,8 @@ textarea { margin: 6px 18px; padding: 14px; border: 1px solid var(--line); borde
 .confirm-action p { text-align:left; font-size:15px; margin-bottom:20px; }
 .confirm-action .quiet { margin-right:14px; }
 .confirm-action::backdrop { background:#14264366; }
+.review-tools { display:flex; align-items:center; flex-wrap:wrap; gap:4px; padding:0 12px; }
+.review-tools+.caption { padding-top:5px; }
+.overlay .low:not(.selected) polygon { stroke:#b65a04; fill:#ff9e1328; }
+.rows .uncertain { color:#a44705; font-weight:600; }
+.results:has(.review-tools) { min-height:510px; }
