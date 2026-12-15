@@ -2,6 +2,7 @@ import type { Row, CellObject } from 'write-excel-file/universal-single-thread'
 import type { Region } from './document.ts'
 
 export interface OfficeRequest {
+  grid?: { value: string; span: number }[][]
   format: 'docx' | 'xlsx'
   text: string
   regions?: Region[]
@@ -109,5 +110,11 @@ export async function officeDocument(request: OfficeRequest): Promise<ArrayBuffe
   const lines = xmlText(request.text).split(/\r\n?|\n/)
   if (request.format === 'docx') return word(lines)
   const { default: write } = await import('write-excel-file/universal-single-thread')
-  return write(worksheets(lines, request.regions), { fontFamily: 'Microsoft YaHei', fontSize: 11 }).toArrayBuffer()
+  const rows = request.grid
+  if (rows?.some(row => row.some(c => c.value.length > 32767))) throw Error('单元格过长，请拆分后导出')
+  const sheets = rows?.length ? [{
+    sheet: '结构化结果', columns: rows[0].map(() => ({ width: 24 })),
+    data: rows.map(row => row.map(c => c.span ? { ...cell(c.value), columnSpan: c.span } : null))
+  }] : worksheets(lines, request.regions)
+  return write(sheets, { fontFamily: 'Microsoft YaHei', fontSize: 11 }).toArrayBuffer()
 }

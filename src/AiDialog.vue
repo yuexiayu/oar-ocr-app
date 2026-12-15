@@ -19,7 +19,7 @@ const key = ref('')
 const remember = ref(false)
 const useSaved = computed(() => !!saved.value && saved.value === endpoint.value && !key.value)
 const task = ref<Task | 'local'>('en')
-const choices = { en: '译成英文', zh: '译成中文', summary: '摘要与关键词', analysis: '智能分析', local: '离线纠错', correct: 'AI 上下文纠错' }
+const choices = { en: '译成英文', zh: '译成中文', summary: '摘要与关键词', analysis: '智能分析', fields: '票据与名片字段', local: '离线纠错', correct: 'AI 上下文纠错' }
 const selected = ref('')
 const scope = ref<'all' | 'selection'>('all')
 const source = computed(() => !visible.value ? '' : scope.value === 'selection' ? selected.value : doc.draft)
@@ -28,7 +28,7 @@ const lines = computed(() => length.value > 12000 ? [] : source.value.split('\n'
 const result = ref('')
 const active = ref(0)
 const sourcePane = ref<HTMLElement>()
-const items = computed(() => result.value && ['summary','analysis'].includes(task.value)
+const items = computed(() => result.value && ['summary','analysis','fields'].includes(task.value)
   ? findings(result.value, source.value) : [])
 const error = ref('')
 const notice = ref('')

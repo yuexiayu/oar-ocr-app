@@ -4,6 +4,7 @@ import { ScanText, ImagePlus, Upload, FileText, Copy, LoaderCircle, ScanLine, Ey
 import HistoryDialog from './HistoryDialog.vue'
 import ExportDialog from './ExportDialog.vue'
 import ScanDialog from './ScanDialog.vue'
+import StructureDialog from './StructureDialog.vue'
 import RetryDialog from './RetryDialog.vue'
 import AiDialog from './AiDialog.vue'
 import { useWorkbench } from './workbench'
@@ -38,7 +39,7 @@ function selectInput() {
 }
 function paste(e: ClipboardEvent) {
   const files = [...(e.clipboardData?.files ?? [])].filter(f => f.type.startsWith('image/'))
-  if (files.length) { e.preventDefault(); doc.add(files) }
+  if (files.length && !document.querySelector('dialog[open]')) { e.preventDefault(); doc.add(files) }
 }
 function drop(e: DragEvent) {
   dragging.value = false
@@ -64,18 +65,28 @@ async function combined() {
   catch (e) { doc.warning = String(e) }
 }
 
+const hasSelection = ref(false)
+function selectionChanged() {
+  const el = editor.value
+  hasSelection.value = !!el && el.selectionStart !== el.selectionEnd
+}
 async function copy() {
+  const el = editor.value
+  const selected = el?.value.slice(el.selectionStart, el.selectionEnd)
+  const item = doc.active
   try {
-    await navigator.clipboard.writeText(doc.draft)
-    doc.message = '已复制文字'
+    await navigator.clipboard.writeText(selected || doc.draft)
+    if (item === doc.active) doc.message = selected ? '已复制选区' : '已复制全文'
   } catch {
-    editor.value?.select()
+    if (item !== doc.active) return
+    if (selected) el?.focus()
+    else el?.select()
     doc.message = '请按 Ctrl+C 复制选中文字'
   }
 }
 
 watch(() => doc.preview, () => { failedPreview.value = false; overlay.value = true })
-watch(() => doc.draft, () => { doc.message = '' })
+watch([() => doc.active, () => doc.draft], () => { doc.message = ''; selectionChanged() }, { flush: 'post' })
 onMounted(async () => {
   window.addEventListener('paste', paste)
   try {
@@ -174,7 +185,7 @@ onUnmounted(() => {
         <article class="panel results">
           <div class="bar">
             <FileText/><h2>识别结果</h2>
-            <button class="quiet" :disabled="!doc.draft" @click="copy"><Copy/>复制</button>
+            <button class="quiet" :disabled="!doc.draft" @click="copy"><Copy/>{{ hasSelection ? '复制选区' : '复制全文' }}</button>
             <ExportDialog/>
           </div>
           <div class="status"><div aria-live="polite">{{ doc.message || status }} <span v-if="doc.edited">已编辑</span></div>
@@ -186,10 +197,11 @@ onUnmounted(() => {
             <p>{{ running ? '正在提取图片文字' : '识别后可在这里校对、复制和保存文字' }}</p>
           </div>
           <template v-else>
-            <textarea ref="editor" v-model="doc.draft" :readonly="doc.busy" aria-label="识别全文" spellcheck="false" placeholder="未识别到文字，可重新选择图片。"/>
+            <textarea ref="editor" @selectionchange="selectionChanged" @select="selectionChanged" v-model="doc.draft" :readonly="doc.busy" aria-label="识别全文" spellcheck="false" placeholder="未识别到文字，可重新选择图片。"/>
             <div class="review-tools" v-if="desktop">
               <button class="quiet" :disabled="doc.busy || !doc.draft" @click="assistant?.openReview()">智能纠错</button>
               <RetryDialog/>
+              <StructureDialog/>
               <button class="quiet" v-if="doc.active?.undo!==undefined" :disabled="doc.busy" @click="doc.undoReview">撤销修订</button>
             </div>
             <div class="caption">原始文字区域<span>置信度</span></div>

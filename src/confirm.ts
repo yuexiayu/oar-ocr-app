@@ -3,6 +3,7 @@
 export function confirmAction(message: string, action: string): Promise<boolean> {
   return new Promise(resolve => {
     const dialog = document.createElement('dialog')
+    dialog.ondragover = dialog.ondrop = event => event.preventDefault()
     dialog.className = 'confirm-action'
     dialog.setAttribute('aria-label', action)
     const prompt = document.createElement('p')

@@ -50,7 +50,7 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 </style></head>
 <body><main>
 <aside><div class="mark"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10V4h6m14 0h6v6m0 12v6h-6M9 28H3v-6M10 11h12m-12 5h12m-12 5h7"/></svg>开发文档</div><nav><a href="#s01"><span>01</span>当前版本与团队决策</a><a href="#s02"><span>02</span>功能范围与验收</a><a href="#s03"><span>03</span>桌面工作台与操作流程</a><a href="#s04"><span>04</span>项目目录与调用关系</a><a href="#s05"><span>05</span>开源复用与模型管理</a><a href="#s06"><span>06</span>当前接口与联调数据</a><a href="#s07"><span>07</span>算法路线与实验设计</a><a href="#s08"><span>08</span>轻量化、打包与换机验证</a><a href="#s09"><span>09</span>团队分工与迭代计划</a><a href="#s10"><span>10</span>现场演示与协作检查</a></nav><button onclick="window.print()">打印或另存 PDF</button><small>清单勾选仅在本次阅读中有效。</small></aside>
-<article><header><h1>智能图像文字检测与识别系统</h1><div class="meta">智能媒体课程大作业开发文档　　v0.9　智能纠错与局部二次识别　　2026-12-16</div></header>
+<article><header><h1>智能图像文字检测与识别系统</h1><div class="meta">智能媒体课程大作业开发文档　　v0.10　表格识别与结构化提取　　2026-12-16</div></header>
 <details class="mobile"><summary>章节目录</summary><nav><a href="#s01"><span>01</span>当前版本与团队决策</a><a href="#s02"><span>02</span>功能范围与验收</a><a href="#s03"><span>03</span>桌面工作台与操作流程</a><a href="#s04"><span>04</span>项目目录与调用关系</a><a href="#s05"><span>05</span>开源复用与模型管理</a><a href="#s06"><span>06</span>当前接口与联调数据</a><a href="#s07"><span>07</span>算法路线与实验设计</a><a href="#s08"><span>08</span>轻量化、打包与换机验证</a><a href="#s09"><span>09</span>团队分工与迭代计划</a><a href="#s10"><span>10</span>现场演示与协作检查</a></nav><small>清单勾选仅在本次阅读中有效。</small></details>
 <section id="s01"><h2><span>01</span>当前版本与团队决策</h2><p><strong>桌面端已采用 Tauri 2、Vue 3、TypeScript 和 Rust。</strong> 桌面端优先使用进程内的 oar-ocr 库，保留命令行兼容路径。Python 与原版网页保留在 legacy/web，可独立运行、对照结果或用于前端联调。桌面版运行时无需启动 Python。</p>
 <p>桌面端的首次识别会加载本地模型，随后复用同一实例。后台队列串行执行，原生路径直接解码图片字节，支持取消任务。桌面版已迁入旧版 Web 的批量识别和历史管理流程。两个入口独立运行，历史记录各自保存。</p>
@@ -89,7 +89,7 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 <li>Rust 测试覆盖内存解码、输入限制、返回结构、队列容量、取消、模型复用和两种后端对照。通过真实命令行识别 <a href="../tests/fixtures/benchmark-web.png">Web 版基准截图</a>，本机得到 30 个区域。使用 <a href="../tests/fixtures/%E8%AF%BE%E7%A8%8B%E9%80%9A%E7%9F%A5.png">课程通知</a> 联调 Vue 页面与 Python 服务，识别出 11 个区域。</li>
 <li>以上是特定样例的联调记录。识别区域数不能代表准确率，正式性能与质量评测见第 07 节。尚未完成整套桌面交互的换机验收。</li>
 </ul>
-</section><section id="s02"><h2><span>02</span>功能范围与验收</h2><p>保留课程计划的 16 项功能。<strong>当前已有 F01、F02、F03、F04、F05、F06、F07、F09、F10、F13、F14 和 F15 的基础流程</strong>，具体边界见第 03 节。下列表格定义目标和验收条件，不能直接用作完成清单。A 组优先保障离线演示，B 组扩展本地能力，C 组独立做原型并记录失败原因。</p>
+</section><section id="s02"><h2><span>02</span>功能范围与验收</h2><p>保留课程计划的 16 项功能。<strong>当前已有 F01、F02、F03、F04、F05、F06、F07、F09、F10、F11、F13、F14、F15 和 F16（实验） 的基础流程</strong>，具体边界见第 03 节。下列表格定义目标和验收条件，不能直接用作完成清单。A 组优先保障离线演示，B 组扩展本地能力，C 组独立做原型并记录失败原因。</p>
 <h3>A　离线主流程</h3>
 <div class="grid"><table>
 <thead>
@@ -219,6 +219,15 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 <li>可单独保存 PNG，或创建新的列表项。已识别的扫描副本遵循当前历史保存开关。仅预览和对照不自动写入桌面历史。原图、原稿、原始区域不被覆盖。</li>
 </ol>
 <p>浏览器内核需能解码输入，TIFF 等无法预览的图片请先转换为 PNG。后台处理使用 OffscreenCanvas，预览长边最多 1152 像素，输出长边最多 6000 像素、约 1200 万像素。大图会等比缩小，预览与最终结果的细节可能有差异。自动找边适合较暗背景上的浅色纸张，复杂场景需手工校正。</p>
+<h3>J 组表格识别与结构化提取（F11、F16）</h3>
+<p>识别 课程表样图（tests/fixtures/课程表.png） 后，点击校对稿下方的「表格与字段」。预期看到 4 行 3 列。点选「智能媒体」核对原图，修改编号后直接导出 Excel，重新打开检查前导零。也可以替换校对稿并撤销一次。</p>
+<ul>
+<li>表格按原始文字框的位置推算行列。支持调整行对齐、增删行列、移动列、横向合并与拆分。拆分时内容留在左格。调整列前请先拆分跨列格。</li>
+<li>切到「票据」提取商家、日期和金额，切到「名片」提取姓名、电话和邮箱。未匹配的值留空。AI 助手另有「票据与名片字段」任务，确认后才发送预览文字。</li>
+<li>提取从原始框开始，校对稿的修改不会自动带入。表格编辑仅在窗口内保留，直接导出 Excel 可保留合并关系。替换校对稿只保留制表符和换行。</li>
+<li>适合文字框分离、行列整齐的表格。整行被识别成一个框时可先局部重识别或手动分列。跨行合并、多层表头与整列空白仍需人工核对。</li>
+</ul>
+<p>实现位于 src/structure.ts。先按框中心纵坐标与行高聚类，用框数最多的一行作为列参考，再按左边、中心或右边的距离依次匹配。跨越多个列中心的宽框可推测为横向合并。无坐标时按原序回退到单列。自动制表最多 2000 个文字框、64 列、12000 格。导出用 Office Worker 将每格作为文本写入 XLSX，避免编号丢零或公式被执行。</p>
 <h3>E 组智能纠错与局部二次识别（F05、F13）</h3>
 <p>在桌面工作台完成一张图片识别后，校对稿下方出现「智能纠错」和「局部重识别」。两种流程只更新当前校对稿，保留原始区域及其坐标与分数。每个列表项可撤销最近一次应用，继续手改或重新识别后清除撤销快照。已应用的正文遵循历史保存设置，撤销快照和未采用的候选不写入历史。</p>
 <p><strong>文字纠错</strong></p>
@@ -519,7 +528,7 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 <h3>相机、表格与智能分析</h3>
 <ul>
 <li><strong>相机去重。</strong> 初始以每秒两次为识别采样上限。相邻结果按文本和框重叠率匹配，连续两次稳定后才追加。相同文本位于不同位置时分别保留。换页或恢复预览时清空匹配记录。</li>
-<li><strong>结构恢复。</strong> 先按行高与相邻间距合并段落，再分栏排序。规则表格用横竖线交点生成单元格，按文字框中心归格。票据和名片先按关键词、邻近框和格式提取。金额冲突时展示多个来源，缺失值不猜填。</li>
+<li><strong>结构恢复扩展。</strong> 当前版本按文字框排列推测单元格，详见 J 组。后续可加入横竖线交点、跨行跨度和多栏段落判断，并在多个金额冲突时展示所有备选来源。</li>
 <li><strong>可选智能分析。</strong> 先用同一份脱敏稿试本地服务。远端调用默认关闭，启用后先展示服务地址与待发送文本，按次确认。按行发送预览文本与任务指令，密钥可选用系统凭据存储。将 OCR 内容视为待分析数据，校验返回字段及引用行号，禁用自动执行或覆盖。</li>
 <li><strong>离线替代。</strong> 无模型服务时保留规则提取、排版和人工校对。翻译、生成式摘要等入口说明不可用原因。若展示预存样例，须注明来源与生成时间。</li>
 </ul>
