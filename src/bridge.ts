@@ -94,3 +94,15 @@ export async function saveDocument(format: Format, text: string, filename: strin
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
   return '已发起下载'
 }
+
+export async function saveScan(image: File, original: string) {
+  if (desktop) return invoke<boolean>('save_document', await image.arrayBuffer(), {
+    headers: { 'x-format': 'png', 'x-name': encodeURIComponent(exportStem(original)) }
+  })
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(image)
+  a.download = image.name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000)
+  return true
+}

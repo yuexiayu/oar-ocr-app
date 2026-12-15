@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ScanText, ImagePlus, Upload, FileText, Copy, LoaderCircle, ScanLine, Eye, EyeOff, Image as ImageIcon, AlertCircle, X, List, Download } from '@lucide/vue'
 import HistoryDialog from './HistoryDialog.vue'
 import ExportDialog from './ExportDialog.vue'
+import ScanDialog from './ScanDialog.vue'
 import AiDialog from './AiDialog.vue'
 import { useWorkbench } from './workbench'
 import { desktop, engineBackend, saveDocument, type Backend } from './bridge'
@@ -108,6 +109,7 @@ onUnmounted(() => {
         <article class="panel source">
           <div class="bar">
             <ImageIcon/><h2>原始图片</h2>
+            <ScanDialog v-if="desktop"/>
             <button v-if="doc.page && !failedPreview" class="quiet" :aria-pressed="overlay" @click="overlay = !overlay">
               <component :is="overlay ? EyeOff : Eye" />{{ overlay ? '隐藏标注' : '显示标注' }}
             </button>
