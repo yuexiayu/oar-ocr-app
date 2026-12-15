@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import { Copy, Send, Settings2, Sparkles, X } from '@lucide/vue'
 import { endpointFor, findings, type Task } from './ai'
+import { applyEdits, localEdits, modelEdits, type Edit } from './review'
 import { useWorkbench } from './workbench'
 
 const props = defineProps<{ editor?: HTMLTextAreaElement }>()
@@ -17,8 +18,8 @@ const saved = ref(localStorage.getItem('ai.saved') ?? '')
 const key = ref('')
 const remember = ref(false)
 const useSaved = computed(() => !!saved.value && saved.value === endpoint.value && !key.value)
-const task = ref<Task>('en')
-const choices = { en: '译成英文', zh: '译成中文', summary: '摘要与关键词', analysis: '智能分析' }
+const task = ref<Task | 'local'>('en')
+const choices = { en: '译成英文', zh: '译成中文', summary: '摘要与关键词', analysis: '智能分析', fields: '票据与名片字段', local: '离线纠错', correct: 'AI 上下文纠错' }
 const selected = ref('')
 const scope = ref<'all' | 'selection'>('all')
 const source = computed(() => !visible.value ? '' : scope.value === 'selection' ? selected.value : doc.draft)
@@ -27,15 +28,41 @@ const lines = computed(() => length.value > 12000 ? [] : source.value.split('\n'
 const result = ref('')
 const active = ref(0)
 const sourcePane = ref<HTMLElement>()
-const items = computed(() => result.value && ['summary','analysis'].includes(task.value)
+const items = computed(() => result.value && ['summary','analysis','fields'].includes(task.value)
   ? findings(result.value, source.value) : [])
 const error = ref('')
 const notice = ref('')
 const busy = ref(false)
 const confirmed = ref(false)
 let generation = 0
+let snapshot = '', start = 0
+const correcting = computed(() => task.value === 'local' || task.value === 'correct')
+const edits = ref<Edit[]>([])
+const decisions = ref<Record<number,boolean>>({})
+const chosen = computed(() => edits.value.filter((_,i) => decisions.value[i]))
+const readable = (text:string) => text.replaceAll('\n','↵') || '（删除）'
+function apply() {
+  const offset = scope.value === 'selection' ? start : 0
+  const updated = applyEdits(source.value,chosen.value)
+  const next = snapshot.slice(0,offset) + updated + snapshot.slice(offset+source.value.length)
+  if (doc.revise(snapshot,next)) dialog.value?.close()
+  else error.value = '校对稿已变化，请重新打开'
+}
+function offline() {
+  reset()
+  edits.value = localEdits(source.value)
+  if (!edits.value.length) notice.value = '未发现匹配的离线纠错规则'
+}
+function openReview() {
+  task.value = 'local'
+  open()
+  if (length.value <= 12000) offline()
+}
+defineExpose({ openReview })
 
 function reset() {
+  edits.value = []
+  decisions.value = {}
   confirmed.value = false
   result.value = error.value = notice.value = ''
   active.value = 0
@@ -46,6 +73,8 @@ function open() {
   reset()
   visible.value = true
   const el = props.editor
+  snapshot = doc.draft
+  start = el?.selectionStart ?? 0
   selected.value = el ? doc.draft.slice(el.selectionStart, el.selectionEnd) : ''
   scope.value = selected.value.trim() ? 'selection' : 'all'
   settings.value!.open = !endpoint.value || !model.value
@@ -54,6 +83,7 @@ function open() {
 function close() {
   generation++
   visible.value = false
+  snapshot = ''
   selected.value = ''
   busy.value = false
   key.value = ''
@@ -93,7 +123,11 @@ async function send() {
     if (id !== generation) return
     localStorage.setItem('ai.base', base.value.trim())
     localStorage.setItem('ai.model', query.model)
-    result.value = answer
+    if (task.value === 'correct') {
+      try { edits.value = modelEdits(answer,query.text) }
+      catch { throw Error('建议格式、引用或范围不符，未修改原文。请缩小选区后重试。') }
+      if (!edits.value.length) notice.value = '模型没有返回修改建议'
+    } else result.value = answer
     settings.value!.open = false
   } catch (e) {
     if (id === generation) error.value = e instanceof Error ? e.message : String(e)
@@ -119,10 +153,10 @@ async function copy() {
     <Sparkles/>AI 助手
   </button>
   <dialog ref="dialog" aria-labelledby="ai-title" @close="close" @paste.stop @drop.prevent.stop @dragover.prevent.stop>
-    <div class="title"><Sparkles/><h2 id="ai-title">AI 助手</h2>
+    <div class="title"><Sparkles/><h2 id="ai-title">{{ correcting ? '智能纠错' : 'AI 助手' }}</h2>
       <button class="quiet" aria-label="关闭" @click="dialog?.close()"><X/></button>
     </div>
-    <details ref="settings">
+    <details ref="settings" v-show="task!=='local'">
       <summary><Settings2 :size="16"/> 接口设置　{{ useSaved ? '已绑定密钥' : 'Chat Completions' }}</summary>
       <fieldset :disabled="busy">
         <label>API 地址<input type="url" v-model="base" placeholder="https://example.com/v1" autocomplete="off"></label>
@@ -147,7 +181,7 @@ async function copy() {
     </div>
     <div class="panes">
       <section>
-        <strong>发送预览</strong>
+        <strong>{{ task==='local' ? '校对原文' : '发送预览' }}</strong>
         <div ref="sourcePane" class="content">
           <div v-for="(line,i) in lines" :key="i" :class="{highlight: active === i + 1}" class="original">
             <small>{{ i+1 }}</small><span>{{ line }}</span>
@@ -159,6 +193,14 @@ async function copy() {
         <strong>{{ choices[task] }}<button v-if="result" class="quiet" @click="copy"><Copy/>复制结果</button></strong>
         <div class="content" aria-live="polite">
           <p v-if="busy">正在等待模型返回…</p>
+          <template v-else-if="correcting">
+            <p v-if="!edits.length">{{ notice || '检查文字后逐条选择，只有采纳的建议会写入校对稿。' }}</p>
+            <article class="edit" v-for="(edit,i) in edits" :key="edit.start">
+              <button class="link" @click="locate(edit.line)">第 {{ edit.line }} 行</button>　{{ edit.reason }}
+              <div><del>{{ readable(edit.before) }}</del> → <ins>{{ readable(edit.after) }}</ins></div>
+              <button v-for="v in [true,false]" :key="String(v)" class="quiet" :aria-pressed="decisions[i]===v" @click="decisions[i]=v">{{ v ? '采纳' : '忽略' }}</button>
+            </article>
+          </template>
           <p v-else-if="!result">结果会显示在这里，校对稿保持不变。</p>
           <template v-else-if="items.length">
             <div v-for="(item,i) in items" :key="i" class="finding">
@@ -173,6 +215,15 @@ async function copy() {
       </section>
     </div>
     <p v-if="error || length > 12000" role="alert" class="notice">{{ error || '文字超出上限，请先在校对稿中选择较短的段落。' }}</p>
+    <div class="line" v-if="correcting">
+      <span>{{ chosen.length }} 项已采纳 · 请核对人名和数字</span>
+      <button class="primary" :disabled="!chosen.length" @click="apply">应用修改</button>
+    </div>
+    <div v-if="task==='local'" class="line">
+      <p>离线检查常见误字、数字混淆、标点和断行，不发送数据。</p>
+      <button class="quiet" :disabled="!source.trim() || length>12000" @click="offline">重新检查</button>
+    </div>
+    <template v-else>
     <p class="address">{{ endpoint || '请先填写接口地址' }}　{{ model }}</p>
     <p>仅发送预览文字及任务指令，不含图片。服务商可能收费。引用仅匹配原文，请核实结论。</p>
     <div class="line">
@@ -180,10 +231,18 @@ async function copy() {
       <span role="status">{{ notice }}</span>
       <button class="primary" :disabled="!confirmed || busy || length > 12000" @click="send"><Send/>{{ busy ? '处理中…' : '发送' }}</button>
     </div>
+    </template>
   </dialog>
 </template>
 
 <style scoped>
+.edit { padding:8px 0; font-size:13px; border-bottom:1px solid var(--line); }
+.edit div { margin:6px 0; white-space:pre-wrap; }
+.edit del { color:#a13425; background:#fff1ec; }
+.edit ins { color:#12694c; background:#e5f8ed; }
+.edit .link { color:var(--blue); }
+.edit button[aria-pressed=true] { background:#dfe9ff; color:#20459a; }
+
 .ai-open { color:var(--blue); padding-block:0; }
 dialog { margin:auto; width:min(870px,94vw); max-height:94dvh; border-radius:16px; padding:20px 24px; color:inherit; box-shadow:0 16px 50px #13244533; }
 dialog,dialog .original span { color:#17253c; font-size:14px; }
@@ -201,7 +260,7 @@ input:not([type=checkbox]),select { border:1px solid #c8d4e4; background:white; 
 input:not([type=checkbox]) { width:100%; display:block; margin-top:3px; }
 input[type=checkbox] { accent-color:var(--blue); vertical-align:middle; }
 label,.controls,p,.line { font-size:13px; }
-.controls { justify-content:flex-start; }
+.controls { justify-content:flex-start; margin-top:12px; }
 .controls span { margin-left:auto; }
 .panes { margin:12px 0; }
 section { min-width:0; border:1px solid var(--line); border-radius:10px; }

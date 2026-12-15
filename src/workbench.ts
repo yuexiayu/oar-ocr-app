@@ -14,6 +14,7 @@ interface Item {
   draft: string
   error: string
   record?: string
+  undo?: string
 }
 
 export const useWorkbench = defineStore('workbench', () => {
@@ -40,6 +41,7 @@ export const useWorkbench = defineStore('workbench', () => {
     set: (text: string) => {
       const item = active.value
       if (!item || busy.value) return
+      item.undo = undefined
       item.draft = text
       const id = item.record
       if (remember.value && id) {
@@ -49,6 +51,17 @@ export const useWorkbench = defineStore('workbench', () => {
       }
     }
   })
+  function revise(previous: string, next: string) {
+    if (!active.value || busy.value || draft.value !== previous || previous === next) return false
+    draft.value = next
+    active.value.undo = previous
+    return true
+  }
+
+  function undoReview() {
+    if (active.value?.undo !== undefined) draft.value = active.value.undo
+  }
+
   const edited = computed(() => page.value !== undefined && page.value.text !== draft.value)
   const waiting = computed(() => items.value.filter(x => x.state === 'pending' || x.state === 'failed'))
   const completed = computed(() => items.value.filter(x => x.state === 'done'))
@@ -149,6 +162,7 @@ export const useWorkbench = defineStore('workbench', () => {
         try {
           const result = await recognize(item.file, task.signal)
           if (current !== task) return
+          item.undo = undefined
           item.page = result
           item.draft = result.text
           item.state = 'done'
@@ -193,7 +207,7 @@ export const useWorkbench = defineStore('workbench', () => {
     message.value = '已取消本次识别'
   }
 
-  return { ask, file, preview, dimensions, page, draft, selected, busy, message, error, edited,
+  return { revise, undoReview, ask, file, preview, dimensions, page, draft, selected, busy, message, error, edited,
     items, active, waiting, completed, failed, warning, progress, remember, restore, forget,
     select: (file: File) => add([file]), add, addScan, focus, remove, clear, run, cancel }
 })
