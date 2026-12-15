@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+server.log
+server.pid
+ui_preview.png
+_check.js
+启动OCR应用.bat
