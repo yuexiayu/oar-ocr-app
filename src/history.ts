@@ -1,4 +1,5 @@
 import type { Page } from './document.ts'
+import type { StructuredData } from './structured.ts'
 
 export interface RecordData {
   id: string
@@ -6,6 +7,7 @@ export interface RecordData {
   time: number
   page: Page
   draft: string
+  structure?: StructuredData
 }
 
 let opening: Promise<IDBDatabase> | undefined
@@ -51,10 +53,10 @@ export function readImage(id: string) {
   })
 }
 
-export async function archive(file: File, page: Page) {
+export async function archive(file: File, page: Page, structure?: StructuredData) {
   // Copy the bytes so the record remains usable after moving the source file.
   const image = new File([await file.arrayBuffer()], file.name, { type: file.type })
-  const item: RecordData = { id: crypto.randomUUID(), name: file.name, time: Date.now(), draft: page.text, page }
+  const item: RecordData = { id: crypto.randomUUID(), name: file.name, time: Date.now(), draft: page.text, page, structure }
   await transaction<void>('readwrite', tx => {
     const records = tx.objectStore('records')
     const images = tx.objectStore('images')
@@ -77,6 +79,17 @@ export function saveDraft(id: string, draft: string) {
     const get = store.get(id)
     get.onsuccess = () => {
       if (get.result) store.put({ ...get.result, draft })
+      set(!!get.result)
+    }
+  })
+}
+
+export function saveStructure(id: string, structure: StructuredData) {
+  return transaction<boolean>('readwrite', (tx, set) => {
+    const store = tx.objectStore('records')
+    const get = store.get(id)
+    get.onsuccess = () => {
+      if (get.result) store.put({ ...get.result, structure })
       set(!!get.result)
     }
   })

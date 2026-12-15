@@ -1,6 +1,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { imageExtension, type Page, type Region } from './document.ts'
 import type { OfficeRequest } from './office.ts'
+import type { StructuredData } from './structured.ts'
 
 export const desktop = isTauri()
 
@@ -65,13 +66,19 @@ function exportStem(filename: string) {
   return filename.replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]/g, '').trim() || '图片'
 }
 
-export async function saveDocument(format: Format, text: string, filename: string, regions?: Region[]) {
+export async function saveDocument(
+  format: Format,
+  text: string,
+  filename: string,
+  regions?: Region[],
+  structure?: StructuredData
+) {
   if (!text) throw Error('校对稿为空')
   const name = exportStem(filename)
 
   // WebView2 renders the dedicated print layout, so PDF has no binary input.
   const data = format === 'pdf' ? new ArrayBuffer(0) : format === 'txt'
-    ? new TextEncoder().encode(text).buffer : await generate({ format, text, regions })
+    ? new TextEncoder().encode(text).buffer : await generate({ format, text, regions, structure })
   if (desktop) {
     const saved = await invoke<boolean>('save_document', data, {
       headers: { 'x-format': format, 'x-name': encodeURIComponent(name) }

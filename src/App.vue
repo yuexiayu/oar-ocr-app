@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ScanText, ImagePlus, Upload, FileText, Copy, LoaderCircle, ScanLine, Eye, EyeOff, Image as ImageIcon, AlertCircle, X, List, Download } from '@lucide/vue'
 import HistoryDialog from './HistoryDialog.vue'
 import ExportDialog from './ExportDialog.vue'
+import StructuredDialog from './StructuredDialog.vue'
 import ScanDialog from './ScanDialog.vue'
 import AiDialog from './AiDialog.vue'
 import { useWorkbench } from './workbench'
@@ -53,6 +54,11 @@ function focusRegion(i: number) {
     editor.value.focus({ preventScroll: true })
     editor.value.setSelectionRange(...range)
   }
+  rows.value?.children[i]?.scrollIntoView({ block: 'nearest' })
+}
+
+function highlightRegion(i: number) {
+  doc.selected = i
   rows.value?.children[i]?.scrollIntoView({ block: 'nearest' })
 }
 
@@ -173,6 +179,8 @@ onUnmounted(() => {
           <div class="bar">
             <FileText/><h2>识别结果</h2>
             <button class="quiet" :disabled="!doc.draft" @click="copy"><Copy/>复制</button>
+            <StructuredDialog v-if="doc.page" :structure="doc.structure" :regions="doc.page.regions" :busy="doc.busy"
+              @update="doc.updateStructure" @select-region="highlightRegion"/>
             <ExportDialog/>
           </div>
           <div class="status"><div aria-live="polite">{{ doc.message || status }} <span v-if="doc.edited">已编辑</span></div>

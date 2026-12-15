@@ -3,7 +3,8 @@ import { confirmAction } from './confirm.ts'
 import { defineStore } from 'pinia'
 import { imageExtension, type Page } from './document.ts'
 import { desktop, recognize } from './bridge.ts'
-import { archive, erase, readImage, saveDraft, type RecordData } from './history.ts'
+import { archive, erase, readImage, saveDraft, saveStructure, type RecordData } from './history.ts'
+import { emptyStructure, extractStructure, type StructuredData } from './structured.ts'
 
 type State = 'pending' | 'running' | 'done' | 'failed'
 interface Item {
@@ -12,6 +13,8 @@ interface Item {
   state: State
   page?: Page
   draft: string
+  structure: StructuredData
+  structureEdited: boolean
   error: string
   record?: string
 }
@@ -22,6 +25,7 @@ export const useWorkbench = defineStore('workbench', () => {
   const active = shallowRef<Item>()
   const file = computed(() => active.value?.file)
   const page = computed(() => active.value?.page)
+  const structure = computed(() => active.value?.structure ?? emptyStructure())
   const preview = ref('')
   const dimensions = ref({ width: 0, height: 0 })
   const selected = ref(-1)
@@ -49,7 +53,8 @@ export const useWorkbench = defineStore('workbench', () => {
       }
     }
   })
-  const edited = computed(() => page.value !== undefined && page.value.text !== draft.value)
+  const edited = computed(() => page.value !== undefined &&
+    (page.value.text !== draft.value || !!active.value?.structureEdited))
   const waiting = computed(() => items.value.filter(x => x.state === 'pending' || x.state === 'failed'))
   const completed = computed(() => items.value.filter(x => x.state === 'done'))
   const failed = computed(() => items.value.filter(x => x.state === 'failed').length)
@@ -71,7 +76,8 @@ export const useWorkbench = defineStore('workbench', () => {
     for (const file of files) {
       try {
         imageExtension(file)
-        added.push(shallowReactive<Item>({ id: crypto.randomUUID(), file, state: 'pending', draft: '', error: '' }))
+        added.push(shallowReactive<Item>({ id: crypto.randomUUID(), file, state: 'pending', draft: '',
+          structure: emptyStructure(), structureEdited: false, error: '' }))
       } catch (e) { rejected.push(file.name + ' ' + String(e)) }
     }
     warning.value = rejected.length ? '已跳过 ' + rejected.length + ' 张，' + rejected[0] : ''
@@ -88,9 +94,11 @@ export const useWorkbench = defineStore('workbench', () => {
     if (result) {
       item.page = result
       item.draft = result.text
+      item.structure = extractStructure(result.regions)
+      item.structureEdited = false
       item.state = 'done'
       if (remember.value) {
-        try { item.record = await archive(image, result) }
+        try { item.record = await archive(image, result, item.structure) }
         catch { warning.value = '扫描副本未写入历史，请及时导出' }
       }
     }
@@ -98,7 +106,8 @@ export const useWorkbench = defineStore('workbench', () => {
 
   async function remove(item: Item) {
     if (busy.value || !items.value.includes(item)) return
-    if (item.page && item.draft !== item.page.text && !await ask.value('移除此图和当前校对稿？', '移除')) return
+    if (item.page && (item.draft !== item.page.text || item.structureEdited) &&
+      !await ask.value('移除此图和当前校对稿或结构化数据？', '移除')) return
     const index = items.value.indexOf(item)
     items.value = items.value.filter(x => x !== item)
     if (active.value === item) focus(items.value[Math.min(index, items.value.length - 1)])
@@ -117,7 +126,8 @@ export const useWorkbench = defineStore('workbench', () => {
     const image = await readImage(record.id)
     if (!image) throw Error('未找到历史原图，请刷新列表')
     const item = shallowReactive<Item>({ id: crypto.randomUUID(), file: image, page: record.page,
-      record: record.id, draft: record.draft, state: 'done', error: '' })
+      record: record.id, draft: record.draft, structure: record.structure ?? extractStructure(record.page.regions),
+      structureEdited: false, state: 'done', error: '' })
     items.value = [...items.value, item]
     focus(item)
   }
@@ -134,8 +144,8 @@ export const useWorkbench = defineStore('workbench', () => {
     const targets = onlyCurrent ? [active.value] : waiting.value.length ? waiting.value : items.value
     if (targets.length > 1 && !waiting.value.length) {
       if (!await ask.value('全部重新识别？成功后将覆盖列表中的校对稿。','全部重新识别')) return
-    } else if (targets.some(x => x.page && x.draft !== x.page.text) &&
-      !await ask.value('这将替换已修改的文字。继续吗？','重新识别')) return
+    } else if (targets.some(x => x.page && (x.draft !== x.page.text || x.structureEdited)) &&
+      !await ask.value('这将替换已修改的文字或结构化数据。继续吗？','重新识别')) return
     const task = new AbortController()
     current = task
     busy.value = true
@@ -151,12 +161,14 @@ export const useWorkbench = defineStore('workbench', () => {
           if (current !== task) return
           item.page = result
           item.draft = result.text
+          item.structure = extractStructure(result.regions)
+          item.structureEdited = false
           item.state = 'done'
           item.record = undefined
           if (active.value === item) selected.value = -1
           if (remember.value) {
             saving = true
-            try { item.record = await archive(item.file, result) }
+            try { item.record = await archive(item.file, result, item.structure) }
             catch { warning.value = '历史保存失败，请检查本机存储空间。当前结果仍可导出。' }
             finally { saving = false }
             if (stopAfterSave) {
@@ -193,7 +205,20 @@ export const useWorkbench = defineStore('workbench', () => {
     message.value = '已取消本次识别'
   }
 
+  function updateStructure(next: StructuredData) {
+    const item = active.value
+    if (!item || busy.value) return
+    item.structure = next
+    item.structureEdited = true
+    const id = item.record
+    if (remember.value && id) {
+      void saveStructure(id, next).then(saved => {
+        if (!saved && item.record === id) item.record = undefined
+      }).catch(() => { warning.value = '结构化修订未能写入历史，请及时导出 Excel' })
+    }
+  }
+
   return { ask, file, preview, dimensions, page, draft, selected, busy, message, error, edited,
-    items, active, waiting, completed, failed, warning, progress, remember, restore, forget,
-    select: (file: File) => add([file]), add, addScan, focus, remove, clear, run, cancel }
+    structure, items, active, waiting, completed, failed, warning, progress, remember, restore, forget,
+    select: (file: File) => add([file]), add, addScan, focus, remove, clear, run, cancel, updateStructure }
 })

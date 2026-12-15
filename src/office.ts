@@ -1,10 +1,12 @@
 import type { Row, CellObject } from 'write-excel-file/universal-single-thread'
 import type { Region } from './document.ts'
+import type { StructuredData } from './structured.ts'
 
 export interface OfficeRequest {
   format: 'docx' | 'xlsx'
   text: string
   regions?: Region[]
+  structure?: StructuredData
 }
 
 function xmlText(text: string) {
@@ -68,8 +70,10 @@ function sheet(sheet: string, names: string[], widths: number[], rows: Row[]) {
   return { sheet, stickyRowsCount: 1, columns: widths.map(width => ({ width })), data: [header, ...rows] }
 }
 
-export function worksheets(lines: string[], regions?: Region[]) {
+export function worksheets(lines: string[], regions?: Region[], structure?: StructuredData) {
   const draft: Row[] = [], fields: Row[] = [], table: Row[] = []
+  const structuredFieldPairs = new Set((structure?.fields ?? []).map(field =>
+    field.key.trim().replace(/\s+/gu, ' ') + '\0' + field.value.trim().replace(/\s+/gu, ' ')))
   let width = 0
   lines.forEach((line, i) => {
     const number = i + 1
@@ -80,18 +84,58 @@ export function worksheets(lines: string[], regions?: Region[]) {
       width = Math.max(width, values.length)
       const columns = values.map(chunks)
       const depth = Math.max(...columns.map(c => c.length))
-      for (let j = 0; j < depth; j++) table.push([number, ...columns.map(c => cell(c[j] ?? ''))])
-    } else {
-      const pair = line.match(/^\s*([^:：\s][^:：]{0,39}?)\s*[:：]\s*(.+)$/u)
-      if (pair && !/^\d+$/.test(pair[1]) && !pair[2].startsWith('//')) {
-        for (const part of chunks(pair[2])) fields.push([number, cell(pair[1]), cell(part)])
+      for (let j = 0; j < depth; j++) {
+        const cells = columns.map(c => cell(c[j] ?? ''))
+        table.push(structure?.tables.length ? ['校对稿', number, ...cells] : [number, ...cells])
+      }
+    }
+    const pair = line.match(/^\s*([^:：\s][^:：]{0,39}?)\s*[:：]\s*(.+)$/u)
+    if (pair && !/^\d+$/.test(pair[1]) && !pair[2].startsWith('//')) {
+      const normalized = pair[1].trim().replace(/\s+/gu, ' ') + '\0' + pair[2].trim().replace(/\s+/gu, ' ')
+      if (!structuredFieldPairs.has(normalized)) {
+        const keys = chunks(pair[1]), values = chunks(pair[2])
+        const depth = Math.max(keys.length, values.length)
+        for (let part = 0; part < depth; part++) fields.push([
+          `文字第 ${number} 行`, cell(keys[part] ?? ''), cell(values[part] ?? '')
+        ])
       }
     }
   })
+  if (structure) {
+    for (const field of structure.fields) {
+      const key = field.key.trim(), value = field.value.trim()
+      if (!key || !value) continue
+      const source = field.regionIndex >= 0 ? `区域 ${field.regionIndex + 1}` : '手工'
+      const keys = chunks(key), values = chunks(value)
+      const depth = Math.max(keys.length, values.length)
+      for (let part = 0; part < depth; part++) fields.push([
+        source, cell(keys[part] ?? ''), cell(values[part] ?? '')
+      ])
+    }
+    for (const [tableIndex, detected] of structure.tables.entries()) {
+      detected.rows.forEach((row, rowIndex) => {
+        if (row.length >= 16384) throw Error('表格列数超出 Excel 上限，请删除多余列后重试')
+        width = Math.max(width, row.length)
+        const columns = row.map(chunks)
+        const depth = Math.max(...columns.map(column => column.length))
+        for (let part = 0; part < depth; part++) {
+          table.push([`表格 ${tableIndex + 1}`, rowIndex + 1,
+            ...columns.map(column => cell(column[part] ?? ''))])
+        }
+      })
+    }
+  }
+  const structuredTable = !!structure?.tables.length
+  const metadataColumns = structuredTable ? 2 : 1
+  if (width + metadataColumns > 16384) throw Error('表格列数超出 Excel 上限，请删除多余列后重试')
   const sheets = [sheet('校对稿', ['行号', '校对文字'], [10, 84], draft)]
-  if (fields.length) sheets.push(sheet('字段', ['行号', '字段名', '字段值'], [10, 24, 54], fields))
-  if (table.length) sheets.push(sheet('表格', ['行号', ...Array.from({ length: width }, (_, i) => '列 ' + (i + 1))],
-    [10, ...Array(width).fill(24)], table))
+  if (fields.length) sheets.push(sheet('字段', ['来源', '字段名', '字段值'], [20, 24, 54], fields))
+  if (table.length) {
+    const structured = structuredTable
+    const columns = Array.from({ length: width }, (_, i) => '列 ' + (i + 1))
+    sheets.push(sheet('表格', structured ? ['来源', '行号', ...columns] : ['行号', ...columns],
+      structured ? [18, 10, ...Array(width).fill(24)] : [10, ...Array(width).fill(24)], table))
+  }
   if (regions?.length) {
     const rows: Row[] = []
     regions.forEach(({ text, confidence, points }, i) => {
@@ -109,5 +153,5 @@ export async function officeDocument(request: OfficeRequest): Promise<ArrayBuffe
   const lines = xmlText(request.text).split(/\r\n?|\n/)
   if (request.format === 'docx') return word(lines)
   const { default: write } = await import('write-excel-file/universal-single-thread')
-  return write(worksheets(lines, request.regions), { fontFamily: 'Microsoft YaHei', fontSize: 11 }).toArrayBuffer()
+  return write(worksheets(lines, request.regions, request.structure), { fontFamily: 'Microsoft YaHei', fontSize: 11 }).toArrayBuffer()
 }

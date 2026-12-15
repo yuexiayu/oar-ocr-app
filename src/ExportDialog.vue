@@ -13,7 +13,7 @@ const error = ref('')
 const printText = ref('')
 const formats = [
   { id: 'docx', name: 'Word 文档', hint: '可编辑的段落，保留空行和制表符', icon: FileText },
-  { id: 'xlsx', name: 'Excel 工作簿', hint: '按行保存，冒号提取字段，制表符分列', icon: FileSpreadsheet },
+  { id: 'xlsx', name: 'Excel 工作簿', hint: '包含修订后的表格与字段，可附带原始识别区域', icon: FileSpreadsheet },
   { id: 'pdf', name: 'PDF 文档', hint: desktop ? 'A4 自动分页，正文可搜索、可打印' : '在打印窗口选择“另存为 PDF”', icon: FileType },
   { id: 'txt', name: '纯文本', hint: 'UTF-8 编码，保留原有换行', icon: File }
 ] as const
@@ -36,7 +36,9 @@ async function submit() {
       printText.value = draft
       await nextTick()
     }
-    const message = await saveDocument(format, draft, file.name, isExcel.value && original.value ? page?.regions : undefined)
+    const message = await saveDocument(format, draft, file.name,
+      isExcel.value && original.value ? page?.regions : undefined,
+      isExcel.value ? doc.structure : undefined)
     if (message) {
       if (file === doc.file && draft === doc.draft) doc.message = message
       dialog.value?.close()

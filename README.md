@@ -4,7 +4,7 @@
 
 **当前主线是 Windows 桌面客户端。** Vue 3 和 TypeScript 负责界面，Tauri 2 的 Rust 后台线程直接运行 `oar-ocr`。首次识别加载模型，后续复用，原生模式下不写临时图片。可随时取消识别，保留当前校对稿。原版 Python 服务保留为独立的 [Web 版](legacy/web/README.md)，也可用于前端联调。
 
-[开发文档](docs/智能图像文字检测与识别系统-开发文档.md)　 [离线阅读版](docs/智能图像文字检测与识别系统-开发文档.html)　 [OCR 选型](docs/ocr/OCR开源方案选型.md)　 [模型校验清单](docs/ocr/OCR候选模型清单.json)
+[开发文档](docs/智能图像文字检测与识别系统-开发文档.md)　 [离线阅读版](docs/智能图像文字检测与识别系统-开发文档.html)　 [表格识别说明](docs/表格识别与结构化提取.md)　 [OCR 选型](docs/ocr/OCR开源方案选型.md)　 [模型校验清单](docs/ocr/OCR候选模型清单.json)
 
 ![新工作台识别课程通知并选中实验主题](docs/images/workbench.png)
 
