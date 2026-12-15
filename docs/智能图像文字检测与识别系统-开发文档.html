@@ -50,10 +50,10 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 </style></head>
 <body><main>
 <aside><div class="mark"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10V4h6m14 0h6v6m0 12v6h-6M9 28H3v-6M10 11h12m-12 5h12m-12 5h7"/></svg>开发文档</div><nav><a href="#s01"><span>01</span>当前版本与团队决策</a><a href="#s02"><span>02</span>功能范围与验收</a><a href="#s03"><span>03</span>桌面工作台与操作流程</a><a href="#s04"><span>04</span>项目目录与调用关系</a><a href="#s05"><span>05</span>开源复用与模型管理</a><a href="#s06"><span>06</span>当前接口与联调数据</a><a href="#s07"><span>07</span>算法路线与实验设计</a><a href="#s08"><span>08</span>轻量化、打包与换机验证</a><a href="#s09"><span>09</span>团队分工与迭代计划</a><a href="#s10"><span>10</span>现场演示与协作检查</a></nav><button onclick="window.print()">打印或另存 PDF</button><small>清单勾选仅在本次阅读中有效。</small></aside>
-<article><header><h1>智能图像文字检测与识别系统</h1><div class="meta">智能媒体课程大作业开发文档　　v0.6　可选 AI 助手　　2026-12-16</div></header>
+<article><header><h1>智能图像文字检测与识别系统</h1><div class="meta">智能媒体课程大作业开发文档　　v0.7　批量识别与本地历史　　2026-12-16</div></header>
 <details class="mobile"><summary>章节目录</summary><nav><a href="#s01"><span>01</span>当前版本与团队决策</a><a href="#s02"><span>02</span>功能范围与验收</a><a href="#s03"><span>03</span>桌面工作台与操作流程</a><a href="#s04"><span>04</span>项目目录与调用关系</a><a href="#s05"><span>05</span>开源复用与模型管理</a><a href="#s06"><span>06</span>当前接口与联调数据</a><a href="#s07"><span>07</span>算法路线与实验设计</a><a href="#s08"><span>08</span>轻量化、打包与换机验证</a><a href="#s09"><span>09</span>团队分工与迭代计划</a><a href="#s10"><span>10</span>现场演示与协作检查</a></nav><small>清单勾选仅在本次阅读中有效。</small></details>
 <section id="s01"><h2><span>01</span>当前版本与团队决策</h2><p><strong>桌面端已采用 Tauri 2、Vue 3、TypeScript 和 Rust。</strong> 桌面端优先使用进程内的 oar-ocr 库，保留命令行兼容路径。Python 与原版网页保留在 legacy/web，可独立运行、对照结果或用于前端联调。桌面版运行时无需启动 Python。</p>
-<p>桌面端的首次识别会加载本地模型，随后复用同一实例。后台队列串行执行，原生路径直接解码图片字节，支持取消任务。桌面版的批量导入和相机采样仍在规划中。旧版 Web 已支持批量识别和本地历史记录。</p>
+<p>桌面端的首次识别会加载本地模型，随后复用同一实例。后台队列串行执行，原生路径直接解码图片字节，支持取消任务。桌面版已迁入旧版 Web 的批量识别和历史管理流程。两个入口独立运行，历史记录各自保存。</p>
 <div class="grid"><table>
 <thead>
 <tr>
@@ -64,7 +64,7 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 </thead>
 <tbody><tr>
 <td>导入与识别</td>
-<td>单张图片选择、拖放、粘贴。点击开始识别后本机 CPU 推理。</td>
+<td>多张图片选择、拖放、粘贴。点击开始识别后本机 CPU 推理。</td>
 <td>真实讲义、斜拍、暗光与大图，特别是编码和方向信息。</td>
 </tr>
 <tr>
@@ -89,7 +89,7 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 <li>Rust 测试覆盖内存解码、输入限制、返回结构、队列容量、取消、模型复用和两种后端对照。通过真实命令行识别 <a href="../tests/fixtures/benchmark-web.png">Web 版基准截图</a>，本机得到 30 个区域。使用 <a href="../tests/fixtures/%E8%AF%BE%E7%A8%8B%E9%80%9A%E7%9F%A5.png">课程通知</a> 联调 Vue 页面与 Python 服务，识别出 11 个区域。</li>
 <li>以上是特定样例的联调记录。识别区域数不能代表准确率，正式性能与质量评测见第 07 节。尚未完成整套桌面交互的换机验收。</li>
 </ul>
-</section><section id="s02"><h2><span>02</span>功能范围与验收</h2><p>保留课程计划的 16 项功能。<strong>当前已有 F01、F02、F03、F07、F10、F14 和 F15 的单图基础流程</strong>，具体边界见第 03 节。下列表格定义目标和验收条件，不能直接用作完成清单。A 组优先保障离线演示，B 组扩展本地能力，C 组独立做原型并记录失败原因。</p>
+</section><section id="s02"><h2><span>02</span>功能范围与验收</h2><p>保留课程计划的 16 项功能。<strong>当前已有 F01、F02、F03、F06、F07、F09、F10、F14 和 F15 的基础流程</strong>，具体边界见第 03 节。下列表格定义目标和验收条件，不能直接用作完成清单。A 组优先保障离线演示，B 组扩展本地能力，C 组独立做原型并记录失败原因。</p>
 <h3>A　离线主流程</h3>
 <div class="grid"><table>
 <thead>
@@ -204,11 +204,18 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 <p>图中为浏览器预览模式下的真实识别结果。桌面端复用同一工作台，识别请求走本地命令。窗口较窄时按图片、结果的顺序纵向排列。</p>
 <ol>
 <li>从左侧选择文件，也可拖放图片或按 Ctrl+V。预览显示原图尺寸和文件大小。PNG、JPG、JPEG、BMP、WebP、GIF、TIF、TIFF 按后缀接受，单文件上限 60 MiB。预览失败时仍允许尝试识别。</li>
-<li>点击「开始识别」。工作台每次提交一张图片，处理中暂停换图和编辑。点击「取消识别」可立即继续编辑或重试。失败或取消都保留原稿。</li>
+<li>点击「开始识别」或「批量识别」。工作台依次提交图片，处理中可切换查看，暂停编辑。点击「取消识别」停止后续任务。失败或取消都保留原稿。</li>
 <li>对照蓝色编号框和右侧原始文字区域。点击区域或框会同步选中，原始全文未变时也会选中对应文字。重复行按顺序定位，缺分显示横线。</li>
-<li>修改全文后，原始区域继续保留引擎输出。此时停止自动选择全文范围，避免错选。重新识别或换图前会提示确认。当前稿保存在内存中，关闭前需复制或保存。</li>
+<li>修改全文后，原始区域继续保留引擎输出。此时停止自动选择全文范围，避免错选。列表按图片分别保留校对稿。重新识别将覆盖手改稿时会提示确认。</li>
 <li>在「识别结果」右上角点击「导出」。选择格式后确认，桌面端弹出系统保存对话框。取消保存后可更换格式，失败时保留校对稿并提示错误。</li>
 </ol>
+<h3>批量识别与历史记录（F06、F09）</h3>
+<ul>
+<li>多选图片、拖放或粘贴后，按导入顺序建立列表，每项独立编号，允许同名文件。「添加图片」追加到列表。单项失败后继续下一项，错误原因在选中该项后显示。批量按钮先处理待识别与失败项，全部成功后再次运行需要确认。也可用「仅此图」单独重试。</li>
+<li>仅为当前预览创建临时 URL，切图释放旧 URL。成功项可逐张导出，多张成功时可合并 TXT。暂未支持选择整个目录或同时生成多份 Office 文件。</li>
+<li>桌面端默认使用 WebView2 的 IndexedDB，在本机保留最近 50 条成功结果。原图副本与识别数据分开存储，恢复时才加载对应图片。写入和淘汰在同一事务中完成。按文件名、日期、原文或校对稿搜索，点击结果恢复到列表。编辑会更新仍在历史中的关联记录。存储失败会提示另行导出。</li>
+<li>在「历史记录」关闭自动保存后停止新增记录和保存编辑，已有记录可单独删除或全部清空。清空列表与清空历史互不影响。发布版、开发服务器及旧版 Python 服务各自保存数据，不自动导入或同步。公用机器请提前设置保存偏好。</li>
+</ul>
 <h3>H 组多格式导出（F10）</h3>
 <p>所有格式均从当前校对稿生成。默认不附加原图或原始识别结果，生成文件不需要安装 Office。</p>
 <div class="grid"><table>
@@ -258,12 +265,17 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 <tbody><tr>
 <td><code>src/App.vue</code>、<code>src/styles.css</code></td>
 <td>页面布局、预览、SVG 框、全文编辑与文件交互。</td>
-<td>视图处理界面状态。接入相机或批量时逐步拆分组件。</td>
+<td>视图处理界面状态。接入相机时逐步拆分组件。</td>
 </tr>
 <tr>
 <td><code>src/workbench.ts</code>、<code>src/document.ts</code></td>
 <td>Pinia 管理文件、预览、识别结果、草稿和任务状态。定义 Page、Region、输入检查和文本定位。</td>
 <td>原始识别数据与编辑稿分开。切图时释放旧的预览 URL。</td>
+</tr>
+<tr>
+<td><code>src/history.ts</code>、<code>src/HistoryDialog.vue</code></td>
+<td>本机历史、搜索、恢复、删除及自动保存开关。</td>
+<td>删除时同时清理原图，不重新写入已删除的校对稿。</td>
 </tr>
 <tr>
 <td><code>src/bridge.ts</code></td>
@@ -328,7 +340,7 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 <ol>
 <li>一个工作线程持有模型，最多同时执行一项、等待两项。队列满或任务编号重复时拒绝新任务。单张图片上限 60 MiB。原生解码额外限制单边 16384 像素、总像素 3200 万。</li>
 <li>等待中的任务取消后立即移出队列。原生推理开始后会运行到本次调用返回，再丢弃结果。CLI 模式会终止子进程。网页预览只中止浏览器请求，Python 端可能继续运行。</li>
-<li>前端仅允许当前任务写回结果、错误和忙碌状态。取消后可以直接重试，旧任务不会覆盖新稿。批量进度、相机丢帧策略尚未实现。</li>
+<li>前端仅允许当前任务写回结果、错误和忙碌状态。取消后可以直接重试，旧任务不会覆盖新稿。工作台显示批量进度，相机丢帧策略尚未实现。</li>
 </ol>
 <h3>两张样图的本机性能对照</h3>
 <p>Windows x64 发布构建，CPU 模式。每张图分别新建引擎，首轮记录一次，随后两种后端交替运行各 10 次，取中位数。elapsed_ms 从工作线程开始处理到生成 Page，包含解码、首次加载或 CLI 调用，排除队列等待、IPC 和界面绘制。</p>
@@ -615,7 +627,7 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 </thead>
 <tbody><tr>
 <td>M0　当前迁移</td>
-<td>单图桌面工作台、原生常驻模型、取消、CLI 和 Web 兼容。</td>
+<td>批量桌面工作台、历史、原生常驻模型、取消、CLI 和 Web 兼容。</td>
 <td>本机构建和识别已通过，第二台电脑验证仍待完成。</td>
 </tr>
 <tr>
