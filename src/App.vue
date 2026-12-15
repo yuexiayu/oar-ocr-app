@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ScanText, ImagePlus, Upload, FileText, Copy, LoaderCircle, ScanLine, Eye, EyeOff, Image as ImageIcon, AlertCircle } from '@lucide/vue'
 import ExportDialog from './ExportDialog.vue'
+import AiDialog from './AiDialog.vue'
 import { useWorkbench } from './workbench'
 import { desktop, engineBackend, type Backend } from './bridge'
 import { regionRange } from './document'
@@ -140,7 +141,9 @@ onUnmounted(() => {
             <button class="quiet" :disabled="!doc.draft" @click="copy"><Copy/>复制</button>
             <ExportDialog/>
           </div>
-          <div class="status" aria-live="polite">{{ doc.message || status }}<span v-if="doc.edited">已编辑</span></div>
+          <div class="status"><div aria-live="polite">{{ doc.message || status }} <span v-if="doc.edited">已编辑</span></div>
+            <AiDialog v-if="desktop" :editor="editor"/>
+          </div>
           <div v-if="doc.error" class="notice" role="alert">{{ doc.error }}</div>
           <div v-if="!doc.page" class="empty">
             <LoaderCircle v-if="doc.busy" class="motion-safe:animate-spin" :size="36"/><FileText v-else :size="38" :stroke-width="1.4"/>

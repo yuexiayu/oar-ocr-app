@@ -19,10 +19,12 @@ oar-ocr = "=0.11.2"
 tokio = { version = "1", features = ["sync"] }
 rayon = "1"
 percent-encoding = "2"
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "json"] }
 
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
 windows-core = "0.62"
+windows-sys = { version = "0.61", features = ["Win32_Security_Credentials"] }
 
 [profile.release]
 strip = true

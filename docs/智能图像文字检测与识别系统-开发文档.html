@@ -50,7 +50,7 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 </style></head>
 <body><main>
 <aside><div class="mark"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10V4h6m14 0h6v6m0 12v6h-6M9 28H3v-6M10 11h12m-12 5h12m-12 5h7"/></svg>开发文档</div><nav><a href="#s01"><span>01</span>当前版本与团队决策</a><a href="#s02"><span>02</span>功能范围与验收</a><a href="#s03"><span>03</span>桌面工作台与操作流程</a><a href="#s04"><span>04</span>项目目录与调用关系</a><a href="#s05"><span>05</span>开源复用与模型管理</a><a href="#s06"><span>06</span>当前接口与联调数据</a><a href="#s07"><span>07</span>算法路线与实验设计</a><a href="#s08"><span>08</span>轻量化、打包与换机验证</a><a href="#s09"><span>09</span>团队分工与迭代计划</a><a href="#s10"><span>10</span>现场演示与协作检查</a></nav><button onclick="window.print()">打印或另存 PDF</button><small>清单勾选仅在本次阅读中有效。</small></aside>
-<article><header><h1>智能图像文字检测与识别系统</h1><div class="meta">智能媒体课程大作业开发文档　　v0.5　多格式文档导出　　2026-12-16</div></header>
+<article><header><h1>智能图像文字检测与识别系统</h1><div class="meta">智能媒体课程大作业开发文档　　v0.6　可选 AI 助手　　2026-12-16</div></header>
 <details class="mobile"><summary>章节目录</summary><nav><a href="#s01"><span>01</span>当前版本与团队决策</a><a href="#s02"><span>02</span>功能范围与验收</a><a href="#s03"><span>03</span>桌面工作台与操作流程</a><a href="#s04"><span>04</span>项目目录与调用关系</a><a href="#s05"><span>05</span>开源复用与模型管理</a><a href="#s06"><span>06</span>当前接口与联调数据</a><a href="#s07"><span>07</span>算法路线与实验设计</a><a href="#s08"><span>08</span>轻量化、打包与换机验证</a><a href="#s09"><span>09</span>团队分工与迭代计划</a><a href="#s10"><span>10</span>现场演示与协作检查</a></nav><small>清单勾选仅在本次阅读中有效。</small></details>
 <section id="s01"><h2><span>01</span>当前版本与团队决策</h2><p><strong>桌面端已采用 Tauri 2、Vue 3、TypeScript 和 Rust。</strong> 桌面端优先使用进程内的 oar-ocr 库，保留命令行兼容路径。Python 与原版网页保留在 legacy/web，可独立运行、对照结果或用于前端联调。桌面版运行时无需启动 Python。</p>
 <p>桌面端的首次识别会加载本地模型，随后复用同一实例。后台队列串行执行，原生路径直接解码图片字节，支持取消任务。桌面版的批量导入和相机采样仍在规划中。旧版 Web 已支持批量识别和本地历史记录。</p>
@@ -89,7 +89,7 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 <li>Rust 测试覆盖内存解码、输入限制、返回结构、队列容量、取消、模型复用和两种后端对照。通过真实命令行识别 <a href="../tests/fixtures/benchmark-web.png">Web 版基准截图</a>，本机得到 30 个区域。使用 <a href="../tests/fixtures/%E8%AF%BE%E7%A8%8B%E9%80%9A%E7%9F%A5.png">课程通知</a> 联调 Vue 页面与 Python 服务，识别出 11 个区域。</li>
 <li>以上是特定样例的联调记录。识别区域数不能代表准确率，正式性能与质量评测见第 07 节。尚未完成整套桌面交互的换机验收。</li>
 </ul>
-</section><section id="s02"><h2><span>02</span>功能范围与验收</h2><p>保留课程计划的 16 项功能。<strong>当前已有 F01、F02、F03、F07 和 F10 的单图基础流程</strong>，具体边界见第 03 节。下列表格定义目标和验收条件，不能直接用作完成清单。A 组优先保障离线演示，B 组扩展本地能力，C 组独立做原型并记录失败原因。</p>
+</section><section id="s02"><h2><span>02</span>功能范围与验收</h2><p>保留课程计划的 16 项功能。<strong>当前已有 F01、F02、F03、F07、F10、F14 和 F15 的单图基础流程</strong>，具体边界见第 03 节。下列表格定义目标和验收条件，不能直接用作完成清单。A 组优先保障离线演示，B 组扩展本地能力，C 组独立做原型并记录失败原因。</p>
 <h3>A　离线主流程</h3>
 <div class="grid"><table>
 <thead>
@@ -239,6 +239,14 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 <p><strong>复测方法。</strong> 用课程通知识别后手动加入空行、“学号：00123”、“=1+1”、制表符分隔的两行数据和跨页长文。保存前先在系统对话框取消一次。重新打开四种格式，核对全文首尾、段落、编号类型、置信度、PDF 搜索和页码。切换图片后复测 Excel 默认不附加原始区域。独立的旧版 Web 仅提供 TXT 下载。</p>
 <h3>设计与性能扩展</h3>
 <p>当前标注使用贴合原图比例的 SVG，坐标沿用 OCR 返回的点集。缩放平移、反向框选、置信度分色、局部放大、深色主题与动效都要保留键盘操作路径。大量标注出现卡顿时先测绘制时间，再评估 Canvas 2D 或 WebGL。前端样式使用 CSS 变量和 Tailwind CSS，图标按需导入。新增动效遵循减少动态效果设置。</p>
+<h3>I 组 AI 助手（F14、F15）</h3>
+<p>桌面端支持选区和全文中英翻译、摘要与关键词、主题与事实分析。点击「识别结果」下方的「AI 助手」。在「接口设置」中填写支持非流式 Chat Completions 的服务地址、模型 ID 和可选的 Bearer 密钥。基础地址自动追加 /chat/completions。仅 localhost、127.0.0.1 和 [::1] 可使用 HTTP。远端必须使用 HTTPS，禁止重定向。应用不附带推理服务或商业账号。</p>
+<ul>
+<li>默认不发起 AI 请求。用户逐次确认地址、任务与正文，选择最多 12000 个字符。请求体携带模型名、任务指令和按行组织的文本，不包含原图、路径、坐标或置信度。网络请求上限 90 秒，响应上限 2 MiB。关闭窗口会忽略迟到结果，服务商仍可能计费。</li>
+<li>临时密钥在关闭助手时清空。选择记住密钥时，发送前将密钥写入 Windows 凭据管理器，与完整接口地址绑定。仅保留一组，保存新值会替换旧值。应用本地只记录已保存的地址和成功使用的地址、模型。公用设备不要保存密钥。</li>
+<li>摘要和分析按 label、text、line、quote 解析，行号从当前发送范围的第 1 行开始。对照原文行与引用片段，匹配后可点击行号定位。匹配本身不保证结论正确。无引用、行号越界或返回格式异常时标注待核对。结果只以文字展示，可复制，不自动改稿。</li>
+<li>验收用本地模拟服务验证选区、鉴权、引用定位、失败重试和原稿保护。真实模型质量与不同服务商兼容性需要另测。离线演示若需生成内容，须另行启动兼容的本机服务。</li>
+</ul>
 </section><section id="s04"><h2><span>04</span>项目目录与调用关系</h2><div class="grid"><table>
 <thead>
 <tr>
@@ -273,8 +281,18 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 <td>在目标目录写临时文件，成功后替换目标。失败或取消保留原文件。</td>
 </tr>
 <tr>
+<td><code>src/AiDialog.vue</code>、<code>src/ai.ts</code></td>
+<td>接口设置、选区预览、逐次确认和引用定位。</td>
+<td>服务端输出按纯文本展示。</td>
+</tr>
+<tr>
+<td><code>src-tauri/src/ai.rs</code>、<code>src-tauri/src/ai/credentials.rs</code></td>
+<td>HTTPS 请求、接口校验、系统凭据读写。</td>
+<td>禁止记录密钥、正文和原始服务错误体。</td>
+</tr>
+<tr>
 <td><code>src-tauri/src/main.rs</code></td>
-<td>注册四个桌面命令，连接队列与系统保存对话框。</td>
+<td>注册七个桌面命令，连接队列与系统保存对话框。</td>
 <td>异步等待工作线程返回，避免在界面线程执行推理。</td>
 </tr>
 <tr>
@@ -392,6 +410,16 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 </tr>
 </thead>
 <tbody><tr>
+<td><code>ask_ai</code></td>
+<td>query 含 endpoint、model、task、text、key 和 useSaved。</td>
+<td>返回模型正文或可读错误。</td>
+</tr>
+<tr>
+<td><code>remember_ai_key</code>、<code>forget_ai_key</code></td>
+<td>保存时传入完整 endpoint 和 key，清除时无参数。</td>
+<td>仅管理本应用的 Windows 凭据，不向前端回传已存密钥。</td>
+</tr>
+<tr>
 <td><code>engine_backend</code></td>
 <td>无</td>
 <td>返回 native 或 cli。仅检查文件定位，首次识别时加载模型。</td>
@@ -444,7 +472,7 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 <ul>
 <li><strong>相机去重。</strong> 初始以每秒两次为识别采样上限。相邻结果按文本和框重叠率匹配，连续两次稳定后才追加。相同文本位于不同位置时分别保留。换页或恢复预览时清空匹配记录。</li>
 <li><strong>结构恢复。</strong> 先按行高与相邻间距合并段落，再分栏排序。规则表格用横竖线交点生成单元格，按文字框中心归格。票据和名片先按关键词、邻近框和格式提取。金额冲突时展示多个来源，缺失值不猜填。</li>
-<li><strong>可选智能分析。</strong> 先用同一份脱敏稿试本地服务。远端调用默认关闭，启用后先展示服务地址与待发送文本，按次确认。只发送所选文本和临时行号，密钥用系统凭据存储。将 OCR 内容视为待分析数据，校验返回字段及引用行号，禁用自动执行或覆盖。</li>
+<li><strong>可选智能分析。</strong> 先用同一份脱敏稿试本地服务。远端调用默认关闭，启用后先展示服务地址与待发送文本，按次确认。按行发送预览文本与任务指令，密钥可选用系统凭据存储。将 OCR 内容视为待分析数据，校验返回字段及引用行号，禁用自动执行或覆盖。</li>
 <li><strong>离线替代。</strong> 无模型服务时保留规则提取、排版和人工校对。翻译、生成式摘要等入口说明不可用原因。若展示预存样例，须注明来源与生成时间。</li>
 </ul>
 <h3>课程实验怎样判断有无改进</h3>
@@ -535,7 +563,7 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 </code></pre>
 <ol start="3">
 <li>主程序位于 src-tauri/target/release/oar-ocr-app.exe。原生便携目录包含主程序、构建输出的 DirectML.dll、models 文件夹和许可文件。复制 runtime/models 到程序旁，确认 OAR_HOME 未指向旧目录。可设 OAR_BACKEND=native 验证。仅当需要 CLI 兼容路径时另带 oar.exe 与依赖。</li>
-<li>本次构建主程序、DirectML.dll 和 Tiny 资源合计约 60.0 MiB（未压缩，不含系统运行库与许可文本）。即便选择 CPU 推理，也需携带本次构建所依赖的 DirectML.dll。提前确认目标机已有 WebView2 和 x64 Visual C++ 运行库（包括 MSVCP140.dll 和 MSVCP140_1.dll）。若缺 WebView2，提前协调整机环境或另行验证 <a target="_blank" rel="noopener noreferrer" href="https://v2.tauri.app/distribute/windows-installer/#webview2-installation-options">NSIS 离线安装方式</a>。当前构建只生成主程序和依赖，模型与 WebView2 需另外准备。</li>
+<li>本次构建主程序、DirectML.dll 和 Tiny 资源合计约 61.4 MiB（未压缩，不含系统运行库与许可文本）。即便选择 CPU 推理，也需携带本次构建所依赖的 DirectML.dll。提前确认目标机已有 WebView2 和 x64 Visual C++ 运行库（包括 MSVCP140.dll 和 MSVCP140_1.dll）。若缺 WebView2，提前协调整机环境或另行验证 <a target="_blank" rel="noopener noreferrer" href="https://v2.tauri.app/distribute/windows-installer/#webview2-installation-options">NSIS 离线安装方式</a>。当前构建只生成主程序和依赖，模型与 WebView2 需另外准备。</li>
 <li>压缩发布目录并记录 SHA-256，保留已验收备份。排除 node_modules、target、调试符号、日志、开发工具和个人文件。当前代码采用 MIT 许可，模型、CLI、字典和 DLL 各自核对上游分发条件。</li>
 </ol>
 <h3>换机验收清单</h3>
