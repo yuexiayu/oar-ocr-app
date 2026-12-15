@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
   plugins: [vue(), tailwindcss()],
+  worker: { format: 'es' },
   server: {
     port: 1420,
     strictPort: true,

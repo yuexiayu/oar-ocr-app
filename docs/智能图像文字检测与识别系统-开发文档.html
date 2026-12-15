@@ -50,7 +50,7 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 </style></head>
 <body><main>
 <aside><div class="mark"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10V4h6m14 0h6v6m0 12v6h-6M9 28H3v-6M10 11h12m-12 5h12m-12 5h7"/></svg>开发文档</div><nav><a href="#s01"><span>01</span>当前版本与团队决策</a><a href="#s02"><span>02</span>功能范围与验收</a><a href="#s03"><span>03</span>桌面工作台与操作流程</a><a href="#s04"><span>04</span>项目目录与调用关系</a><a href="#s05"><span>05</span>开源复用与模型管理</a><a href="#s06"><span>06</span>当前接口与联调数据</a><a href="#s07"><span>07</span>算法路线与实验设计</a><a href="#s08"><span>08</span>轻量化、打包与换机验证</a><a href="#s09"><span>09</span>团队分工与迭代计划</a><a href="#s10"><span>10</span>现场演示与协作检查</a></nav><button onclick="window.print()">打印或另存 PDF</button><small>清单勾选仅在本次阅读中有效。</small></aside>
-<article><header><h1>智能图像文字检测与识别系统</h1><div class="meta">智能媒体课程大作业开发文档　　v0.4　常驻 OCR 与任务取消　　2026-12-16</div></header>
+<article><header><h1>智能图像文字检测与识别系统</h1><div class="meta">智能媒体课程大作业开发文档　　v0.5　多格式文档导出　　2026-12-16</div></header>
 <details class="mobile"><summary>章节目录</summary><nav><a href="#s01"><span>01</span>当前版本与团队决策</a><a href="#s02"><span>02</span>功能范围与验收</a><a href="#s03"><span>03</span>桌面工作台与操作流程</a><a href="#s04"><span>04</span>项目目录与调用关系</a><a href="#s05"><span>05</span>开源复用与模型管理</a><a href="#s06"><span>06</span>当前接口与联调数据</a><a href="#s07"><span>07</span>算法路线与实验设计</a><a href="#s08"><span>08</span>轻量化、打包与换机验证</a><a href="#s09"><span>09</span>团队分工与迭代计划</a><a href="#s10"><span>10</span>现场演示与协作检查</a></nav><small>清单勾选仅在本次阅读中有效。</small></details>
 <section id="s01"><h2><span>01</span>当前版本与团队决策</h2><p><strong>桌面端已采用 Tauri 2、Vue 3、TypeScript 和 Rust。</strong> 桌面端优先使用进程内的 oar-ocr 库，保留命令行兼容路径。Python 与原版网页保留在 legacy/web，可独立运行、对照结果或用于前端联调。桌面版运行时无需启动 Python。</p>
 <p>桌面端的首次识别会加载本地模型，随后复用同一实例。后台队列串行执行，原生路径直接解码图片字节，支持取消任务。桌面版的批量导入和相机采样仍在规划中。旧版 Web 已支持批量识别和本地历史记录。</p>
@@ -69,8 +69,8 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 </tr>
 <tr>
 <td>显示与编辑</td>
-<td>SVG 编号框和原始区域按顺序关联，允许修改全文、复制、保存 TXT。</td>
-<td>触控操作、原生文件对话框、修改稿与原文的逐行映射。</td>
+<td>SVG 编号框和原始区域按顺序关联，允许修改全文、复制和导出 DOCX、XLSX、PDF、TXT。</td>
+<td>触控操作、不同 Office 阅读器的排版表现、修改稿与原文的逐行映射。</td>
 </tr>
 <tr>
 <td>模型</td>
@@ -89,7 +89,7 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 <li>Rust 测试覆盖内存解码、输入限制、返回结构、队列容量、取消、模型复用和两种后端对照。通过真实命令行识别 <a href="../tests/fixtures/benchmark-web.png">Web 版基准截图</a>，本机得到 30 个区域。使用 <a href="../tests/fixtures/%E8%AF%BE%E7%A8%8B%E9%80%9A%E7%9F%A5.png">课程通知</a> 联调 Vue 页面与 Python 服务，识别出 11 个区域。</li>
 <li>以上是特定样例的联调记录。识别区域数不能代表准确率，正式性能与质量评测见第 07 节。尚未完成整套桌面交互的换机验收。</li>
 </ul>
-</section><section id="s02"><h2><span>02</span>功能范围与验收</h2><p>保留课程计划的 16 项功能。<strong>当前已有 F01、F02、F03 和 F07 的单图基础流程</strong>，具体边界见第 03 节。下列表格定义目标和验收条件，不能直接用作完成清单。A 组优先保障离线演示，B 组扩展本地能力，C 组独立做原型并记录失败原因。</p>
+</section><section id="s02"><h2><span>02</span>功能范围与验收</h2><p>保留课程计划的 16 项功能。<strong>当前已有 F01、F02、F03、F07 和 F10 的单图基础流程</strong>，具体边界见第 03 节。下列表格定义目标和验收条件，不能直接用作完成清单。A 组优先保障离线演示，B 组扩展本地能力，C 组独立做原型并记录失败原因。</p>
 <h3>A　离线主流程</h3>
 <div class="grid"><table>
 <thead>
@@ -207,8 +207,36 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 <li>点击「开始识别」。工作台每次提交一张图片，处理中暂停换图和编辑。点击「取消识别」可立即继续编辑或重试。失败或取消都保留原稿。</li>
 <li>对照蓝色编号框和右侧原始文字区域。点击区域或框会同步选中，原始全文未变时也会选中对应文字。重复行按顺序定位，缺分显示横线。</li>
 <li>修改全文后，原始区域继续保留引擎输出。此时停止自动选择全文范围，避免错选。重新识别或换图前会提示确认。当前稿保存在内存中，关闭前需复制或保存。</li>
-<li>桌面端用系统保存对话框写 UTF-8 TXT，浏览器版发起下载。两条路径都使用当前全文。</li>
+<li>在「识别结果」右上角点击「导出」。选择格式后确认，桌面端弹出系统保存对话框。取消保存后可更换格式，失败时保留校对稿并提示错误。</li>
 </ol>
+<h3>H 组多格式导出（F10）</h3>
+<p>所有格式均从当前校对稿生成。默认不附加原图或原始识别结果，生成文件不需要安装 Office。</p>
+<div class="grid"><table>
+<thead>
+<tr>
+<th>格式</th>
+<th>内容与边界</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>DOCX</td>
+<td>一行对应一个可编辑段落，保留空行、空格与制表符，A4 纵向，页脚显示页码。</td>
+</tr>
+<tr>
+<td>XLSX</td>
+<td>「校对稿」保留行号与原文。按首个中英文冒号提取短字段名和值，生成「字段」表。带制表符的行单独分列到「表格」表。无匹配时省略对应附表。</td>
+</tr>
+<tr>
+<td>PDF</td>
+<td>Windows 调用 WebView2 输出 A4 校对稿，长行折行，按页显示页码。复用系统字体，中文显示依赖系统字库。Vue 浏览器预览通过打印窗口另存为 PDF。</td>
+</tr>
+<tr>
+<td>TXT</td>
+<td>当前全文按 UTF-8 保存，保留换行。</td>
+</tr>
+</tbody></table></div>
+<p>Excel 中的识别内容均明确写成字符串，保留前导零，避免把公式样式的内容当成公式执行。超过 32767 个 UTF-16 单元的内容按相同行号续写。勾选「附带原始识别文字、置信度和坐标」才生成「原始区域」表，可能包含手工删改前的内容。分列只依据校对文本，图片网格与合并单元格恢复属于 F11 和 F16。</p>
+<p><strong>复测方法。</strong> 用课程通知识别后手动加入空行、“学号：00123”、“=1+1”、制表符分隔的两行数据和跨页长文。保存前先在系统对话框取消一次。重新打开四种格式，核对全文首尾、段落、编号类型、置信度、PDF 搜索和页码。切换图片后复测 Excel 默认不附加原始区域。独立的旧版 Web 仅提供 TXT 下载。</p>
 <h3>设计与性能扩展</h3>
 <p>当前标注使用贴合原图比例的 SVG，坐标沿用 OCR 返回的点集。缩放平移、反向框选、置信度分色、局部放大、深色主题与动效都要保留键盘操作路径。大量标注出现卡顿时先测绘制时间，再评估 Canvas 2D 或 WebGL。前端样式使用 CSS 变量和 Tailwind CSS，图标按需导入。新增动效遵循减少动态效果设置。</p>
 </section><section id="s04"><h2><span>04</span>项目目录与调用关系</h2><div class="grid"><table>
@@ -233,6 +261,16 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 <td><code>src/bridge.ts</code></td>
 <td>识别运行环境，封装桌面 invoke、网页 fetch 和保存。</td>
 <td>保持两种入口的 Page 字段一致，页面不负责组装命令行。</td>
+</tr>
+<tr>
+<td><code>src/ExportDialog.vue</code>、<code>src/office.ts</code>、<code>src/office.worker.ts</code></td>
+<td>格式选择、打印内容、按需生成 Office 文档。</td>
+<td>Worker 通过可转移的 ArrayBuffer 返回文件。校对稿与原始区域分开传递。</td>
+</tr>
+<tr>
+<td><code>src-tauri/src/export.rs</code></td>
+<td>校验格式与扩展名、系统保存对话框和 WebView2 PDF 渲染。</td>
+<td>在目标目录写临时文件，成功后替换目标。失败或取消保留原文件。</td>
 </tr>
 <tr>
 <td><code>src-tauri/src/main.rs</code></td>
@@ -314,6 +352,11 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 </tr>
 </thead>
 <tbody><tr>
+<td>Office 文档</td>
+<td><a target="_blank" rel="noopener noreferrer" href="https://www.npmjs.com/package/docx">docx</a>、<a target="_blank" rel="noopener noreferrer" href="https://www.npmjs.com/package/write-excel-file">write-excel-file</a></td>
+<td>在本机 Worker 中按需生成 DOCX 和 XLSX。测试用 fflate 解压核对 XML。</td>
+</tr>
+<tr>
 <td>本地 OCR</td>
 <td><a target="_blank" rel="noopener noreferrer" href="https://github.com/GreatV/oar-ocr/tree/v0.11.2">oar-ocr 0.11.2</a> 与 <a target="_blank" rel="noopener noreferrer" href="https://github.com/PaddlePaddle/PaddleOCR">PaddleOCR</a></td>
 <td>原生和 CLI 使用同一套 Tiny 模型与 CPU 推理参数。Tiny 检测、识别和字典合计约 5.98 MiB。</td>
@@ -364,9 +407,9 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 <td>找到任务返回 true，已结束或不存在返回 false。</td>
 </tr>
 <tr>
-<td><code>save_text</code></td>
-<td>对象字段 text 为当前编辑稿。</td>
-<td>用户选择 TXT 目标后返回 true，取消返回 false，保存失败返回错误。网页预览使用浏览器下载。</td>
+<td><code>save_document</code></td>
+<td>x-format 为 txt、docx、xlsx 或 pdf。x-name 是按 URI 组件编码的建议文件名主干。前三种传文件字节，PDF 传空字节并在 WebView2 中渲染专用打印内容。</td>
+<td>系统对话框确认并写入成功返回 true，取消返回 false。前端不能指定完整保存路径。</td>
 </tr>
 </tbody></table></div>
 <h3>Page 示例</h3>
@@ -492,13 +535,13 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 </code></pre>
 <ol start="3">
 <li>主程序位于 src-tauri/target/release/oar-ocr-app.exe。原生便携目录包含主程序、构建输出的 DirectML.dll、models 文件夹和许可文件。复制 runtime/models 到程序旁，确认 OAR_HOME 未指向旧目录。可设 OAR_BACKEND=native 验证。仅当需要 CLI 兼容路径时另带 oar.exe 与依赖。</li>
-<li>本次构建主程序、DirectML.dll 和 Tiny 资源合计约 59.9 MiB（未压缩，不含系统运行库与许可文本）。即便选择 CPU 推理，也需携带本次构建所依赖的 DirectML.dll。提前确认目标机已有 WebView2 和 x64 Visual C++ 运行库（包括 MSVCP140.dll 和 MSVCP140_1.dll）。若缺 WebView2，提前协调整机环境或另行验证 <a target="_blank" rel="noopener noreferrer" href="https://v2.tauri.app/distribute/windows-installer/#webview2-installation-options">NSIS 离线安装方式</a>。当前构建只生成主程序和依赖，模型与 WebView2 需另外准备。</li>
+<li>本次构建主程序、DirectML.dll 和 Tiny 资源合计约 60.0 MiB（未压缩，不含系统运行库与许可文本）。即便选择 CPU 推理，也需携带本次构建所依赖的 DirectML.dll。提前确认目标机已有 WebView2 和 x64 Visual C++ 运行库（包括 MSVCP140.dll 和 MSVCP140_1.dll）。若缺 WebView2，提前协调整机环境或另行验证 <a target="_blank" rel="noopener noreferrer" href="https://v2.tauri.app/distribute/windows-installer/#webview2-installation-options">NSIS 离线安装方式</a>。当前构建只生成主程序和依赖，模型与 WebView2 需另外准备。</li>
 <li>压缩发布目录并记录 SHA-256，保留已验收备份。排除 node_modules、target、调试符号、日志、开发工具和个人文件。当前代码采用 MIT 许可，模型、CLI、字典和 DLL 各自核对上游分发条件。</li>
 </ol>
 <h3>换机验收清单</h3>
 <ul>
 <li class="check"><label><input type="checkbox"><span>在第二台无开发环境的 Windows 电脑上确认 WebView2 和程序执行权限，断网后从含中文和空格的目录运行。</span></label></li>
-<li class="check"><label><input type="checkbox"><span>用课程通知和多行截图核对编号、复制与保存。关闭应用后重新读 TXT，核对中文、标点和手改内容。</span></label></li>
+<li class="check"><label><input type="checkbox"><span>用课程通知和多行截图核对编号、复制与保存。关闭应用后重新打开四种格式，按第 03 节核对中文、标点、手改内容和分页。</span></label></li>
 <li class="check"><label><input type="checkbox"><span>识别空白图、损坏文件和重复文字，验证无结果提示、错误恢复和定位。检查缺模型、引擎路径错误、保存取消和不可写路径。</span></label></li>
 <li class="check"><label><input type="checkbox"><span>记录实际包体、启动时间、识别耗时、峰值内存和投影缩放表现。确认断网首识别没有依赖开发机缓存。</span></label></li>
 <li class="check"><label><input type="checkbox"><span>由未参与打包的队友使用最终上传包完成彩排，按功能编号标注已通过、原型或未完成。</span></label></li>

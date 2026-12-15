@@ -1,10 +1,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod export;
 mod ocr;
 
 use ocr::OcrQueue;
 use tauri::ipc::{InvokeBody, Request};
-use tauri_plugin_dialog::DialogExt;
 
 #[tauri::command]
 fn engine_backend(queue: tauri::State<'_, OcrQueue>) -> Result<&'static str, String> {
@@ -35,32 +35,6 @@ async fn recognize(
     result.await.map_err(|_| "识别线程已停止".to_owned())?
 }
 
-#[tauri::command]
-async fn save_text(app: tauri::AppHandle, text: String) -> Result<bool, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let selection = app
-            .dialog()
-            .file()
-            .add_filter("文本文件", &["txt"])
-            .set_file_name("识别结果.txt")
-            .blocking_save_file();
-        let Some(file) = selection else {
-            return Ok(false);
-        };
-        let path = file.into_path().map_err(|e| e.to_string())?;
-        if !path
-            .extension()
-            .is_some_and(|s| s.eq_ignore_ascii_case("txt"))
-        {
-            return Err("请选择 .txt 文件".into());
-        }
-        std::fs::write(path, text).map_err(|e| format!("保存失败，{e}"))?;
-        Ok(true)
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
 fn main() {
     tauri::Builder::default()
         .manage(OcrQueue::new())
@@ -69,7 +43,7 @@ fn main() {
             engine_backend,
             cancel_ocr,
             recognize,
-            save_text
+            export::save_document
         ])
         .run(tauri::generate_context!())
         .expect("桌面应用启动失败");
