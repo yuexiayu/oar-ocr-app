@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod ai;
 mod export;
 mod ocr;
 
@@ -43,7 +44,10 @@ fn main() {
             engine_backend,
             cancel_ocr,
             recognize,
-            export::save_document
+            export::save_document,
+            ai::ask_ai,
+            ai::remember_ai_key,
+            ai::forget_ai_key
         ])
         .run(tauri::generate_context!())
         .expect("桌面应用启动失败");
