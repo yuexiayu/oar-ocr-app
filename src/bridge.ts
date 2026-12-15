@@ -1,24 +1,38 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
-import { imageExtension, type Page } from './document'
+import { imageExtension, type Page } from './document.ts'
 
 export const desktop = isTauri()
 
-export async function engineAvailable(): Promise<boolean> {
-  if (desktop) return invoke<boolean>('engine_available')
+export type Backend = 'native' | 'cli' | 'web'
+
+export async function engineBackend(): Promise<Backend> {
+  if (desktop) return invoke<Backend>('engine_backend')
   const response = await fetch('/api/health')
-  return response.ok && (await response.json()).ok === true
+  if (!response.ok || !(await response.json()).ok) throw Error('本地服务不可用')
+  return 'web'
 }
 
-export async function recognize(file: File): Promise<Page> {
+export async function recognize(file: File, signal: AbortSignal): Promise<Page> {
   const ext = imageExtension(file)
   if (desktop) {
-    return invoke<Page>('recognize', await file.arrayBuffer(), {
-      headers: { 'x-image-ext': ext }
-    })
+    const data = await file.arrayBuffer()
+    signal.throwIfAborted()
+    const jobId = crypto.randomUUID()
+    const cancel = () => {
+      void invoke('cancel_ocr', { jobId }).catch(e => console.warn('取消通知未送达', e))
+    }
+    signal.addEventListener('abort', cancel, { once: true })
+    try {
+      return await invoke<Page>('recognize', data, {
+        headers: { 'x-image-ext': ext, 'x-job-id': jobId }
+      })
+    } finally {
+      signal.removeEventListener('abort', cancel)
+    }
   }
   const name = file.name.includes('.') ? file.name : 'paste.' + ext
   const resp = await fetch('/api/ocr?filename=' + encodeURIComponent(name), {
-    method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file
+    method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file, signal
   })
   if (!resp.headers.get('Content-Type')?.includes('application/json')) {
     throw Error('无法连接本地服务，请检查 Python 服务是否运行在 8765 端口')

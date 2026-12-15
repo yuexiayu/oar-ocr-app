@@ -2,21 +2,23 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ScanText, ImagePlus, Upload, FileText, Copy, Download, LoaderCircle, ScanLine, Eye, EyeOff, Image as ImageIcon, AlertCircle } from '@lucide/vue'
 import { useWorkbench } from './workbench'
-import { desktop, engineAvailable, saveText } from './bridge'
+import { desktop, engineBackend, saveText, type Backend } from './bridge'
 import { regionRange } from './document'
 
 const doc = useWorkbench()
 const picker = ref<HTMLInputElement>()
 const editor = ref<HTMLTextAreaElement>()
 const rows = ref<HTMLElement>()
-const available = ref<boolean>()
+const backend = ref<Backend>()
+const unavailable = ref('')
+const engineNames = { native: '本地模型', cli: '命令行模式', web: '本地服务' }
 const dragging = ref(false)
 const overlay = ref(true)
 const failedPreview = ref(false)
 const imageSize = computed(() => doc.dimensions.width
   ? doc.dimensions.width + ' × ' + doc.dimensions.height + ' px' : '')
 const rawRows = computed(() => doc.page?.regions ?? [])
-const status = computed(() => doc.busy ? '正在识别，首次运行可能需要下载模型…'
+const status = computed(() => doc.busy ? (backend.value === 'native' ? '正在处理图片…' : '正在识别，首次运行可能需要下载模型…')
   : doc.page ? rawRows.value.length ? rawRows.value.length + ' 个区域　' + (doc.page.elapsed_ms / 1000).toFixed(2) + ' 秒' : '未检测到文字'
   : doc.file ? '图片已就绪' : '等待导入图片')
 
@@ -69,10 +71,15 @@ watch(() => doc.preview, () => { failedPreview.value = false; overlay.value = tr
 watch(() => doc.draft, () => { doc.message = '' })
 onMounted(async () => {
   window.addEventListener('paste', paste)
-  available.value = await engineAvailable().catch(() => false)
+  try {
+    backend.value = await engineBackend()
+  } catch (e) {
+    unavailable.value = desktop ? String(e) : '请在本机 8765 端口启动 Web 版服务，或使用桌面客户端。'
+  }
 })
 onUnmounted(() => {
   window.removeEventListener('paste', paste)
+  doc.cancel()
   if (doc.preview) URL.revokeObjectURL(doc.preview)
 })
 </script>
@@ -83,13 +90,13 @@ onUnmounted(() => {
       <div class="topline">
         <div class="brand"><ScanText :size="25" /></div>
         <h1>智能图像文字检测与识别系统</h1>
-        <span class="engine" :class="{ warn: available === false }"><i />{{ desktop ? '桌面端' : '浏览器预览' }}　{{ available === undefined ? '检查引擎' : available ? '已找到引擎' : '引擎未就绪' }}</span>
+        <span class="engine" :class="{ warn: unavailable }"><i />{{ desktop ? '桌面端' : '浏览器预览' }}　{{ backend ? engineNames[backend] : unavailable ? '引擎未就绪' : '检查引擎' }}</span>
       </div>
     </header>
     <main>
       <input ref="picker" type="file" hidden accept=".png,.jpg,.jpeg,.bmp,.webp,.tif,.tiff,.gif" :disabled="doc.busy" @change="selectInput">
-      <div v-if="available === false" role="status" class="notice">
-        <AlertCircle :size="17"/>{{ desktop ? '未找到识别引擎，请检查 OAR_EXE 或程序目录中的 oar.exe，随后重新启动。' : '请在本机 8765 端口启动 Web 版服务，或使用桌面客户端。' }}
+      <div v-if="unavailable" role="status" class="notice">
+        <AlertCircle :size="17"/>{{ unavailable }}
       </div>
       <section class="workspace">
         <article class="panel source">
@@ -125,9 +132,11 @@ onUnmounted(() => {
               <div class="truncate font-medium" :title="doc.file?.name">{{ doc.file?.name ?? '单张图片识别' }}</div>
               <div class="muted">{{ doc.file ? [imageSize, (doc.file.size / 1024 / 1024).toFixed(2) + ' MiB'].filter(Boolean).join('　') : '支持 Ctrl + V 粘贴截图' }}</div>
             </div>
-            <button class="primary" :disabled="!doc.file || doc.busy" @click="doc.run">
-              <LoaderCircle v-if="doc.busy" class="motion-safe:animate-spin"/><ScanLine v-else/>
-              {{ doc.busy ? '识别中' : doc.page ? '重新识别' : '开始识别' }}
+            <button v-if="doc.busy" class="quiet" @click="doc.cancel">
+              <LoaderCircle class="motion-safe:animate-spin"/>取消识别
+            </button>
+            <button v-else class="primary" :disabled="!doc.file" @click="doc.run">
+              <ScanLine/>{{ doc.page ? '重新识别' : '开始识别' }}
             </button>
           </div>
         </article>

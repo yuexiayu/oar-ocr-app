@@ -1,9 +1,9 @@
 # 智能图像文字检测与识别系统
 ## 开源 OCR 选型记录
 
-2026-12-15　配套开发文档 v0.3　适用范围为 Windows x64、Tauri 2、Rust、CPU 离线演示
+2026-12-16　配套开发文档 v0.4　适用范围为 Windows x64、Tauri 2、Rust、CPU 离线演示
 
-**现有基线是 oar-ocr-cli 0.11.2 与 PP-OCRv6 Tiny。** 桌面端和 Web 版均使用相同的 CPU 命令。下一阶段对比 PP-OCRv5 Mobile 与 Tiny，评估换用常驻 Rust 引擎的收益。以下源码接口供评估使用，当前通过命令行 JSON 交换数据。
+**桌面端已集成 oar-ocr 0.11.2 与 PP-OCRv6 Tiny。** Rust 后台线程复用同一组 CPU 模型，兼容模式和原版 Web 使用 oar-ocr-cli 0.11.2。两张样图的逐区域对照和耗时见[开发文档第 04 节](../智能图像文字检测与识别系统-开发文档.md)。后续评估 PP-OCRv5 Mobile 与 Tiny 的质量差异。
 
 ### 1. 哪些部分可以直接复用
 
@@ -27,8 +27,8 @@
 
 1. 先在构建机按清单取一套文件。保持原始字节与文件名，按 profile 分目录存放。字典按二进制资源处理，禁止自动转换换行符、重排或增删字符。
 2. 校验大小和 SHA-256，任一不符先停止打包并检查版本。清单中 sha256_matched 表示已下载且哈希匹配的文件，upstream_only 表示仅记录上游登记值。登记表对应上游 ModelScope 镜像，GitHub 下载件也须逐个比对。
-3. [Cargo.toml](https://github.com/GreatV/oar-ocr/blob/v0.11.2/Cargo.toml) 标注 Rust 1.95 和 ort 2.0.0-rc.15。当前独立编译 CLI，默认允许下载缺失的模型。离线演示前使用准备脚本完成校验并设置 OAR_HOME，断网测试首次识别。若后续改用常驻库，再单独评估关闭 auto-download。
-4. 从 Tauri 资源目录解析绝对路径，验证从不同工作目录启动。v6 Tiny 必须使用专用字典。若用显式路径构造器替代预设，按 [Tiny 检测参数](https://github.com/GreatV/oar-ocr/blob/v0.11.2/src/oarocr/ocr.rs#L207-L221) 对齐分数阈值 0.2、框阈值 0.4、扩张比 1.4 和候选上限 3000。
+3. [Cargo.toml](https://github.com/GreatV/oar-ocr/blob/v0.11.2/Cargo.toml) 标注 Rust 1.95 和 ort 2.0.0-rc.15。桌面端使用显式模型路径，未启用 auto-download。首次编译时需准备 ONNX Runtime。CLI 兼容路径可能下载缺失的模型，离线演示前应校验模型并设 OAR_BACKEND=native。
+4. 从 OAR_HOME 或程序旁的 models 等目录定位权重。v6 Tiny 必须使用专用字典。使用显式路径构造器时已按 [Tiny 检测参数](https://github.com/GreatV/oar-ocr/blob/v0.11.2/src/oarocr/ocr.rs#L207-L221) 对齐分数阈值 0.2、框阈值 0.4、扩张比 1.4 和候选上限 3000。
 5. 交付前核对仓库代码、模型、字典和原生库各自的许可及声明。用无缓存普通账户从含中文和空格的目录断网启动，检查 [ONNX Runtime 的 Windows 依赖](https://onnxruntime.ai/docs/install/) 和 WebView2。
 
 ### 3. 字典抽查结果
@@ -65,4 +65,4 @@
 - 若 Tiny 在核心样例没有新增关键错误，并能降低实测延迟或包体，可继续用于默认演示。若收益只体现在文件大小，且 v5 已满足上传要求，保留 v5。切换模型后重新标定低分阈值。
 - 若 oar-ocr 遇到问题，先按模型校验、DLL、预处理、字典、输出映射的顺序排查。对照参考实现定位差异后再决定是否替换引擎。
 
-已校验 Tiny 的两份 ONNX 权重和字典，并编译 oar-ocr-cli 0.11.2，用项目样图跑通单图识别。v5 ONNX 权重、常驻模式和两套模型的质量差异仍需验证。
+已校验 Tiny 的两份 ONNX 权重和字典，并编译 oar-ocr-cli 0.11.2，用项目样图跑通单图识别。Tiny 常驻模式已经过本机样图对照，v5 ONNX 权重和两套模型的质量差异仍需验证。

@@ -50,10 +50,10 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 </style></head>
 <body><main>
 <aside><div class="mark"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10V4h6m14 0h6v6m0 12v6h-6M9 28H3v-6M10 11h12m-12 5h12m-12 5h7"/></svg>开发文档</div><nav><a href="#s01"><span>01</span>当前版本与团队决策</a><a href="#s02"><span>02</span>功能范围与验收</a><a href="#s03"><span>03</span>桌面工作台与操作流程</a><a href="#s04"><span>04</span>项目目录与调用关系</a><a href="#s05"><span>05</span>开源复用与模型管理</a><a href="#s06"><span>06</span>当前接口与联调数据</a><a href="#s07"><span>07</span>算法路线与实验设计</a><a href="#s08"><span>08</span>轻量化、打包与换机验证</a><a href="#s09"><span>09</span>团队分工与迭代计划</a><a href="#s10"><span>10</span>现场演示与协作检查</a></nav><button onclick="window.print()">打印或另存 PDF</button><small>清单勾选仅在本次阅读中有效。</small></aside>
-<article><header><h1>智能图像文字检测与识别系统</h1><div class="meta">智能媒体课程大作业开发文档　　v0.3　桌面工作台　　2026-12-15</div></header>
+<article><header><h1>智能图像文字检测与识别系统</h1><div class="meta">智能媒体课程大作业开发文档　　v0.4　常驻 OCR 与任务取消　　2026-12-16</div></header>
 <details class="mobile"><summary>章节目录</summary><nav><a href="#s01"><span>01</span>当前版本与团队决策</a><a href="#s02"><span>02</span>功能范围与验收</a><a href="#s03"><span>03</span>桌面工作台与操作流程</a><a href="#s04"><span>04</span>项目目录与调用关系</a><a href="#s05"><span>05</span>开源复用与模型管理</a><a href="#s06"><span>06</span>当前接口与联调数据</a><a href="#s07"><span>07</span>算法路线与实验设计</a><a href="#s08"><span>08</span>轻量化、打包与换机验证</a><a href="#s09"><span>09</span>团队分工与迭代计划</a><a href="#s10"><span>10</span>现场演示与协作检查</a></nav><small>清单勾选仅在本次阅读中有效。</small></details>
-<section id="s01"><h2><span>01</span>当前版本与团队决策</h2><p><strong>桌面端已采用 Tauri 2、Vue 3、TypeScript 和 Rust。</strong> 第一阶段继续调用原项目使用的 oar 命令行程序。Python 与原版网页保留在 legacy/web，可独立运行、对照结果或用于前端联调。桌面版运行时无需启动 Python。</p>
-<p>本次迁移以仓库初始提交 f53f965 为起点。CLI 的首次初始化、模型加载与推理仍在每次识别时发生。下一阶段先测量冷启动、重复识别与峰值内存，再决定何时将 oar-ocr 库嵌入 Rust 并常驻模型。</p>
+<section id="s01"><h2><span>01</span>当前版本与团队决策</h2><p><strong>桌面端已采用 Tauri 2、Vue 3、TypeScript 和 Rust。</strong> 桌面端优先使用进程内的 oar-ocr 库，保留命令行兼容路径。Python 与原版网页保留在 legacy/web，可独立运行、对照结果或用于前端联调。桌面版运行时无需启动 Python。</p>
+<p>桌面端的首次识别会加载本地模型，随后复用同一实例。后台队列串行执行，原生路径直接解码图片字节，支持取消任务。桌面版的批量导入和相机采样仍在规划中。旧版 Web 已支持批量识别和本地历史记录。</p>
 <div class="grid"><table>
 <thead>
 <tr>
@@ -74,19 +74,19 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 </tr>
 <tr>
 <td>模型</td>
-<td>本次验证使用 oar-ocr-cli 0.11.2，默认 PP-OCRv6 Tiny。</td>
+<td>oar-ocr 0.11.2 与对应 CLI 均使用 PP-OCRv6 Tiny。</td>
 <td>同一台机器上对比 v5 Mobile 的准确率、字典覆盖与延迟。</td>
 </tr>
 <tr>
 <td>启动与交付</td>
-<td>Windows 发布程序已经构建并在开发机启动。模型与程序分开准备。</td>
+<td>开发机已用独立目录验证 Windows 发布版。未携带 oar.exe，实际完成识别、取消和换图重试。</td>
 <td>第二台普通账户电脑断网运行、端到端保存、包体和耗时。</td>
 </tr>
 </tbody></table></div>
 <h3>已验证的范围</h3>
 <ul>
-<li>前端测试覆盖文件限制、空行、重复文字与编辑后定位。浏览器模拟响应验证选框、失败保留、TXT 下载和窄屏布局。</li>
-<li>Rust 测试覆盖输入限制、返回结构和异常。通过真实命令行识别 <a href="../tests/fixtures/web-screenshot.png">Web 版截图</a>，本机得到 30 个区域。使用 <a href="../tests/fixtures/%E8%AF%BE%E7%A8%8B%E9%80%9A%E7%9F%A5.png">课程通知</a> 联调 Vue 页面与 Python 服务，识别出 11 个区域。</li>
+<li>前端测试覆盖文件限制、空行、重复文字、编辑后定位、取消后重试与迟到结果隔离。浏览器模拟响应验证选框、失败保留、TXT 下载和窄屏布局。</li>
+<li>Rust 测试覆盖内存解码、输入限制、返回结构、队列容量、取消、模型复用和两种后端对照。通过真实命令行识别 <a href="../tests/fixtures/benchmark-web.png">Web 版基准截图</a>，本机得到 30 个区域。使用 <a href="../tests/fixtures/%E8%AF%BE%E7%A8%8B%E9%80%9A%E7%9F%A5.png">课程通知</a> 联调 Vue 页面与 Python 服务，识别出 11 个区域。</li>
 <li>以上是特定样例的联调记录。识别区域数不能代表准确率，正式性能与质量评测见第 07 节。尚未完成整套桌面交互的换机验收。</li>
 </ul>
 </section><section id="s02"><h2><span>02</span>功能范围与验收</h2><p>保留课程计划的 16 项功能。<strong>当前已有 F01、F02、F03 和 F07 的单图基础流程</strong>，具体边界见第 03 节。下列表格定义目标和验收条件，不能直接用作完成清单。A 组优先保障离线演示，B 组扩展本地能力，C 组独立做原型并记录失败原因。</p>
@@ -204,7 +204,7 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 <p>图中为浏览器预览模式下的真实识别结果。桌面端复用同一工作台，识别请求走本地命令。窗口较窄时按图片、结果的顺序纵向排列。</p>
 <ol>
 <li>从左侧选择文件，也可拖放图片或按 Ctrl+V。预览显示原图尺寸和文件大小。PNG、JPG、JPEG、BMP、WebP、GIF、TIF、TIFF 按后缀接受，单文件上限 60 MiB。预览失败时仍允许尝试识别。</li>
-<li>点击「开始识别」。同一时间只允许一个任务，处理中禁止替换图片或编辑当前稿。识别失败保留原结果并显示错误。</li>
+<li>点击「开始识别」。工作台每次提交一张图片，处理中暂停换图和编辑。点击「取消识别」可立即继续编辑或重试。失败或取消都保留原稿。</li>
 <li>对照蓝色编号框和右侧原始文字区域。点击区域或框会同步选中，原始全文未变时也会选中对应文字。重复行按顺序定位，缺分显示横线。</li>
 <li>修改全文后，原始区域继续保留引擎输出。此时停止自动选择全文范围，避免错选。重新识别或换图前会提示确认。当前稿保存在内存中，关闭前需复制或保存。</li>
 <li>桌面端用系统保存对话框写 UTF-8 TXT，浏览器版发起下载。两条路径都使用当前全文。</li>
@@ -236,13 +236,23 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 </tr>
 <tr>
 <td><code>src-tauri/src/main.rs</code></td>
-<td>注册三个桌面命令，调度阻塞工作和系统保存对话框。</td>
-<td>在后台线程内加锁，高频输入不排成长队。</td>
+<td>注册四个桌面命令，连接队列与系统保存对话框。</td>
+<td>异步等待工作线程返回，避免在界面线程执行推理。</td>
 </tr>
 <tr>
 <td><code>src-tauri/src/ocr.rs</code></td>
-<td>定位引擎、校验输入、写临时文件、启动进程、超时处理和解析 JSON。</td>
-<td>保持执行文件由配置指定，参数由后端生成，前端只传文件内容和后缀。</td>
+<td>后端选择、输入校验、统一结果、CLI 兼容路径。</td>
+<td>校验后缀和字节数，前端不指定程序路径。</td>
+</tr>
+<tr>
+<td><code>src-tauri/src/ocr/native.rs</code></td>
+<td>内存解码、加载 Tiny 模型和复用推理实例。</td>
+<td>检测参数与 CLI 0.11.2 对齐，模型和字典使用本地路径。</td>
+</tr>
+<tr>
+<td><code>src-tauri/src/ocr/queue.rs</code></td>
+<td>单工作线程、先进先出队列与任务取消。</td>
+<td>推理期间释放队列锁，按任务编号取消。</td>
 </tr>
 <tr>
 <td><code>legacy/web/</code></td>
@@ -256,14 +266,45 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 </tr>
 </tbody></table></div>
 <h3>一次图片识别经过哪些步骤</h3>
-<p>桌面端从 File 读取 ArrayBuffer，经 <a target="_blank" rel="noopener noreferrer" href="https://v2.tauri.app/develop/calling-rust/">Tauri IPC</a> 传给 Rust。后端校验后将字节写到独立临时目录，由 oar 读取，输出 JSON 后解析成区域列表。返回值省略原图，Vue 继续使用选图时的本地预览。临时目录随本次调用释放。</p>
-<p>网页预览模式由 Vite 将 /api 转给 127.0.0.1:8765。原版 Python 仍会把原图作为 Base64 放进响应，桥接层只保留需要的字段。直接启动原版网页则由 Python 提供页面与服务。桌面端不监听此端口。</p>
-<h3>迁移到常驻识别引擎的条件</h3>
+<p>桌面端从 File 读取 ArrayBuffer，经 <a target="_blank" rel="noopener noreferrer" href="https://v2.tauri.app/develop/calling-rust/">Tauri IPC</a> 传给 Rust。后端校验后将任务入队，原生路径在内存中解码为 RGB，首次调用时加载检测、识别模型与字典。后续任务复用模型，返回 Page，图片预览由 Vue 保留。仅 CLI 兼容路径需要临时目录保存输入和输出，调用结束后清理。</p>
+<p>网页预览模式由 Vite 将 /api 转给 127.0.0.1:8765。原版 Python 会自动保存最近 50 条识别历史（含原图），并把原图作为 Base64 放进响应，桥接层只保留需要的字段。直接启动原版网页则由 Python 提供页面与服务。桌面端不监听此端口。</p>
+<h3>任务调度与取消</h3>
 <ol>
-<li>在同一台电脑上分别记录进程启动、预处理、推理和全文显示耗时。当前 elapsed_ms 统计整个 CLI 生命周期，不能单独表示模型推理时间。</li>
-<li>若重复加载影响批量或相机体验，在 Rust 识别模块内加常驻实现，保留旧命令行通路用于回归。维持 Page 类型和上层调用不变，验证行顺序、缺分、框坐标和取消行为。</li>
-<li>通过相同样本对照后，再接入局部识别、进度与取消。现阶段没有后台服务常驻、任务队列、数据库或外部 AI 调用。</li>
+<li>一个工作线程持有模型，最多同时执行一项、等待两项。队列满或任务编号重复时拒绝新任务。单张图片上限 60 MiB。原生解码额外限制单边 16384 像素、总像素 3200 万。</li>
+<li>等待中的任务取消后立即移出队列。原生推理开始后会运行到本次调用返回，再丢弃结果。CLI 模式会终止子进程。网页预览只中止浏览器请求，Python 端可能继续运行。</li>
+<li>前端仅允许当前任务写回结果、错误和忙碌状态。取消后可以直接重试，旧任务不会覆盖新稿。批量进度、相机丢帧策略尚未实现。</li>
 </ol>
+<h3>两张样图的本机性能对照</h3>
+<p>Windows x64 发布构建，CPU 模式。每张图分别新建引擎，首轮记录一次，随后两种后端交替运行各 10 次，取中位数。elapsed_ms 从工作线程开始处理到生成 Page，包含解码、首次加载或 CLI 调用，排除队列等待、IPC 和界面绘制。</p>
+<div class="grid"><table>
+<thead>
+<tr>
+<th>样图</th>
+<th>区域</th>
+<th>CLI 首轮</th>
+<th>原生首轮</th>
+<th>CLI 重复中位数</th>
+<th>原生重复中位数</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>课程通知</td>
+<td>11</td>
+<td>289 ms</td>
+<td>208 ms</td>
+<td>252 ms</td>
+<td>67 ms</td>
+</tr>
+<tr>
+<td>Web 版基准截图</td>
+<td>30</td>
+<td>332 ms</td>
+<td>213 ms</td>
+<td>329 ms</td>
+<td>109 ms</td>
+</tr>
+</tbody></table></div>
+<p>每轮核对全文、区域顺序、文字与方向。点坐标误差小于 0.01 像素，置信度差小于 0.00001。复测命令见 <a href="../README.md">README</a> 的 compare_backends。这两张图只能说明本次改造前后的结果一致性和耗时变化，准确率、峰值内存和换机表现还需单独评测。</p>
 </section><section id="s05"><h2><span>05</span>开源复用与模型管理</h2><div class="grid"><table>
 <thead>
 <tr>
@@ -274,8 +315,8 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 </thead>
 <tbody><tr>
 <td>本地 OCR</td>
-<td><a target="_blank" rel="noopener noreferrer" href="https://github.com/GreatV/oar-ocr/tree/v0.11.2/oar-ocr-cli">oar-ocr-cli 0.11.2</a> 与 <a target="_blank" rel="noopener noreferrer" href="https://github.com/PaddlePaddle/PaddleOCR">PaddleOCR</a></td>
-<td>使用 CLI 默认 Tiny 预设，CPU 运行，返回 JSON。Tiny 检测、识别和字典合计约 5.98 MiB。</td>
+<td><a target="_blank" rel="noopener noreferrer" href="https://github.com/GreatV/oar-ocr/tree/v0.11.2">oar-ocr 0.11.2</a> 与 <a target="_blank" rel="noopener noreferrer" href="https://github.com/PaddlePaddle/PaddleOCR">PaddleOCR</a></td>
+<td>原生和 CLI 使用同一套 Tiny 模型与 CPU 推理参数。Tiny 检测、识别和字典合计约 5.98 MiB。</td>
 </tr>
 <tr>
 <td>桌面与界面</td>
@@ -285,7 +326,7 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 <tr>
 <td>后续识别优化</td>
 <td><a target="_blank" rel="noopener noreferrer" href="https://github.com/GreatV/oar-ocr">oar-ocr</a>、<a target="_blank" rel="noopener noreferrer" href="https://github.com/microsoft/onnxruntime">ONNX Runtime</a>、<a target="_blank" rel="noopener noreferrer" href="https://github.com/RapidAI/RapidOCR">RapidOCR</a></td>
-<td>优先评估原生 Rust 识别器和单行接口，独立参考实现用于质量对照。</td>
+<td>优先评估单行接口与局部识别，独立参考实现用于质量对照。</td>
 </tr>
 <tr>
 <td>后续表格与文本</td>
@@ -294,7 +335,11 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 </tr>
 </tbody></table></div>
 <p><strong>准备模型。</strong> 项目以 <a href="ocr/OCR%E5%80%99%E9%80%89%E6%A8%A1%E5%9E%8B%E6%B8%85%E5%8D%95.json">OCR 候选模型清单</a> 管理来源、文件大小和 SHA-256。运行 scripts/prepare-models.ps1 核对 Tiny 的三个文件。文件缺失才下载，已有文件不匹配则停止。字典与权重成套使用，避免修改换行或字符顺序。其他候选和覆盖测试见 <a href="ocr/OCR%E5%BC%80%E6%BA%90%E6%96%B9%E6%A1%88%E9%80%89%E5%9E%8B.md">OCR 选型记录</a>。</p>
-<p><strong>查找引擎。</strong> 桌面端依次检查 OAR_EXE、客户端程序同目录与 PATH 中的绝对目录。显式指定的路径无效会报错。根目录启动脚本会优先沿用外部环境变量，未设置时尝试 runtime 下的程序与模型。程序文件存在只说明找到了引擎，模型或 DLL 是否可用须实际识别一次。</p>
+<p><strong>查找引擎。</strong> OAR_BACKEND 默认为 auto，找到完整模型就用 native，否则尝试 cli。指定 native 时只使用本地模型，指定 cli 时只调用命令行。模型文件齐全但加载失败会报告错误。模式与路径在启动时确定，修改后需重启。</p>
+<ul>
+<li>原生模式优先使用 OAR_HOME 指定的模型目录。未设置时依次查找程序旁的 models、开发目录 runtime/models（调试构建）、用户目录 .oar。</li>
+<li>CLI 模式按 OAR_EXE、程序同目录、PATH 中的绝对目录查找 oar。显式指定无效路径时会报错。desktop.bat 会尝试使用 runtime 中的模型与可选程序。</li>
+</ul>
 </section><section id="s06"><h2><span>06</span>当前接口与联调数据</h2><div class="grid"><table>
 <thead>
 <tr>
@@ -304,14 +349,19 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 </tr>
 </thead>
 <tbody><tr>
-<td><code>engine_available</code></td>
+<td><code>engine_backend</code></td>
 <td>无</td>
-<td>布尔值，仅检查文件定位。</td>
+<td>返回 native 或 cli。仅检查文件定位，首次识别时加载模型。</td>
 </tr>
 <tr>
 <td><code>recognize</code></td>
-<td>原始图片字节，请求头 x-image-ext 为小写后缀，不带点。</td>
-<td>成功返回 Page。后缀、大小、空文件校验失败会拒绝请求。进程上限 600 秒，超时终止并回收。</td>
+<td>原始图片字节，x-image-ext 为小写后缀，x-job-id 为唯一任务编号（1–64 字节）。</td>
+<td>返回 Page 或具体错误。仅 CLI 模式有 600 秒子进程超时。</td>
+</tr>
+<tr>
+<td><code>cancel_ocr</code></td>
+<td>对象字段 jobId 对应 x-job-id。</td>
+<td>找到任务返回 true，已结束或不存在返回 false。</td>
 </tr>
 <tr>
 <td><code>save_text</code></td>
@@ -434,15 +484,15 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 </tbody></table></div>
 <h3>发布步骤</h3>
 <ol>
-<li>按 <a href="../README.md">README</a> 准备 Windows x64 环境、引擎和模型。执行 pnpm test、pnpm build 和 Rust 测试，再运行样图联调。正式演示使用固定的 CLI、字典和模型版本。</li>
+<li>按 <a href="../README.md">README</a> 准备 Windows x64 环境、引擎和模型。执行 pnpm test、pnpm build 和 Rust 测试，再运行样图联调。正式演示使用固定的引擎、字典和模型版本。</li>
 <li>在根目录执行以下命令，构建完成后用 desktop.bat 验证启动。不要直接复制开发模式生成的调试程序。</li>
 </ol>
 <pre><code class="language-powershell">pnpm exec tauri build --no-bundle
 .\desktop.bat
 </code></pre>
 <ol start="3">
-<li>主程序位于 src-tauri/target/release/oar-ocr-app.exe。便携包可将主程序、oar.exe、对应运行库、models 目录及许可文件放入干净目录。使用启动脚本设置 OAR_EXE 和 OAR_HOME，路径相对于便携包解析。仓库的 desktop.bat 面向开发目录，扁平化发布时需调整路径。</li>
-<li>提前确认目标机已有 WebView2 和对应的 Windows 原生运行库。若缺 WebView2，提前协调整机环境或另行验证 <a target="_blank" rel="noopener noreferrer" href="https://v2.tauri.app/distribute/windows-installer/#webview2-installation-options">NSIS 离线安装方式</a>。当前构建没有将 OCR 和 WebView2 打进安装包。</li>
+<li>主程序位于 src-tauri/target/release/oar-ocr-app.exe。原生便携目录包含主程序、构建输出的 DirectML.dll、models 文件夹和许可文件。复制 runtime/models 到程序旁，确认 OAR_HOME 未指向旧目录。可设 OAR_BACKEND=native 验证。仅当需要 CLI 兼容路径时另带 oar.exe 与依赖。</li>
+<li>本次构建主程序、DirectML.dll 和 Tiny 资源合计约 59.9 MiB（未压缩，不含系统运行库与许可文本）。即便选择 CPU 推理，也需携带本次构建所依赖的 DirectML.dll。提前确认目标机已有 WebView2 和 x64 Visual C++ 运行库（包括 MSVCP140.dll 和 MSVCP140_1.dll）。若缺 WebView2，提前协调整机环境或另行验证 <a target="_blank" rel="noopener noreferrer" href="https://v2.tauri.app/distribute/windows-installer/#webview2-installation-options">NSIS 离线安装方式</a>。当前构建只生成主程序和依赖，模型与 WebView2 需另外准备。</li>
 <li>压缩发布目录并记录 SHA-256，保留已验收备份。排除 node_modules、target、调试符号、日志、开发工具和个人文件。当前代码采用 MIT 许可，模型、CLI、字典和 DLL 各自核对上游分发条件。</li>
 </ol>
 <h3>换机验收清单</h3>
@@ -494,12 +544,12 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 </thead>
 <tbody><tr>
 <td>M0　当前迁移</td>
-<td>单图桌面工作台、CLI 复用、Web 版回退、真实样图。</td>
+<td>单图桌面工作台、原生常驻模型、取消、CLI 和 Web 兼容。</td>
 <td>本机构建和识别已通过，第二台电脑验证仍待完成。</td>
 </tr>
 <tr>
 <td>M1　校对闭环</td>
-<td>完成 A 组，比较 CLI 和常驻模型，加入修订记录。</td>
+<td>完成 A 组，测量峰值内存，加入修订记录。</td>
 <td>斜拍图可以矫正，重试不覆盖人工稿，历史结果与导出内容一致。</td>
 </tr>
 <tr>
@@ -540,7 +590,7 @@ pre{padding:12px;font-size:13px}.mobile nav{display:block}
 <tr>
 <td>95–120 秒</td>
 <td>保存为 TXT 并重新打开。</td>
-<td>核对改动与中文编码。说明本次识别仍由单次 CLI 进程完成。</td>
+<td>核对改动与中文编码。说明模型如何在多次识别之间复用。</td>
 </tr>
 </tbody></table></div>
 <p>扩展功能验收后再将斜拍矫正、低分行重试、相机冻结、表格导出和对照实验加入展示。缺设备时使用预拍样例，预录内容清楚标注。</p>
