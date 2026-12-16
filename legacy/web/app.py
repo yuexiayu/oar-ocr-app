@@ -40,25 +40,41 @@ ID_RE = re.compile(r"^[0-9a-f]{16}$")
 
 
 def find_oar_exe():
-    """定位 oar CLI：优先环境变量 OAR_EXE，其次 PATH，再找应用目录与常见位置。"""
+    """定位 oar CLI：环境变量 OAR_EXE → PATH → 应用/仓库 runtime 目录 → 常见安装位置。"""
     env_exe = os.environ.get("OAR_EXE", "").strip().strip('"')
     if env_exe and os.path.isfile(env_exe):
         return env_exe
-    for name in ("oar", "oar.exe"):
+    for name in ("oar.exe", "oar"):
         found = shutil.which(name)
         if found:
             return found
-    candidates = [
-        os.path.join(APP_DIR, "oar.exe"),
-        os.path.join(APP_DIR, "oar"),
-        os.path.join(os.path.dirname(APP_DIR), "oar-ocr-0.11.2", "target", "release", "oar.exe"),
-    ]
+    home = os.path.expanduser("~")
+    candidates = []
+    # 从当前文件向上查找应用目录、仓库 runtime 目录以及同级的 oar-ocr 构建产物
+    base = APP_DIR
+    for _ in range(5):
+        candidates.extend([
+            os.path.join(base, "oar.exe"),
+            os.path.join(base, "oar"),
+            os.path.join(base, "runtime", "oar.exe"),
+            os.path.join(base, "runtime", "oar"),
+            os.path.join(base, "oar-ocr-0.11.2", "target", "release", "oar.exe"),
+        ])
+        parent = os.path.dirname(base)
+        if parent == base:
+            break
+        base = parent
+    candidates.extend([
+        os.path.join(home, "bin", "oar.exe"),
+        os.path.join(home, ".cargo", "bin", "oar.exe"),
+        os.path.join(home, ".cargo", "bin", "oar"),
+    ])
     for c in candidates:
         if os.path.isfile(c):
             return c
     raise FileNotFoundError(
         "找不到 oar 可执行文件。请先安装 oar-ocr-cli（cargo install oar-ocr-cli），"
-        "或设置环境变量 OAR_EXE 指向 oar.exe / oar 的完整路径。"
+        "或将 oar.exe 放入 runtime/ 目录，或设置环境变量 OAR_EXE 指向 oar.exe / oar 的完整路径。"
     )
 
 
