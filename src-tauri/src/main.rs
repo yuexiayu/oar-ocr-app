@@ -4,8 +4,11 @@ mod ai;
 mod export;
 mod ocr;
 
+use std::env;
 use ocr::OcrQueue;
 use tauri::ipc::{InvokeBody, Request};
+use tauri::Manager;
+use tauri_plugin_dialog::DialogExt;
 
 #[tauri::command]
 fn engine_backend(queue: tauri::State<'_, OcrQueue>) -> Result<&'static str, String> {
@@ -38,8 +41,26 @@ async fn recognize(
 
 fn main() {
     tauri::Builder::default()
-        .manage(OcrQueue::new())
         .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            // Offline NSIS builds place the pinned models under Tauri's resource directory.
+            // Keep an explicit OAR_HOME override for developers and advanced users.
+            if env::var_os("OAR_HOME").is_none() {
+                if let Ok(resources) = app.path().resource_dir() {
+                    let models = resources.join("models");
+                    let required = [
+                        "pp-ocrv6_tiny_det.onnx",
+                        "pp-ocrv6_tiny_rec.onnx",
+                        "ppocrv6_tiny_dict.txt",
+                    ];
+                    if required.iter().all(|name| models.join(name).is_file()) {
+                        env::set_var("OAR_HOME", models);
+                    }
+                }
+            }
+            app.manage(OcrQueue::new());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             engine_backend,
             cancel_ocr,
